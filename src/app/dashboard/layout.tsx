@@ -1,7 +1,8 @@
-import { ChatNavbar } from '@/components/chat-navbar';
+'use client';
+import { Navbar } from '@/components/chat-navbar';
+import SideBar from '@/components/dashboard/sidebar';
 import { DASHBOARD_DATA } from '@/constant/data/dashboard';
-
-import SideBar from './components/sidebar';
+import { PageProvider } from '@/context/PageContext';
 
 export default function DashboardLayout({
   children,
@@ -15,10 +16,12 @@ export default function DashboardLayout({
       <aside className="min-w-fit shrink-0">
         {sidebar?.active && <SideBar {...sidebar} />}
       </aside>
-      <main className="min-w-0 h-full flex-1 z-0 flex flex-col pt-[72px] md:pt-0">
-        <ChatNavbar />
-        <div className="min-h-0 flex-1 w-full overflow-hidden">{children}</div>
-      </main>
+      <PageProvider>
+        <main className="w-full h-full z-0">
+          <Navbar />
+          <div className="h-full w-full">{children}</div>
+        </main>
+      </PageProvider>
     </section>
   );
 }
