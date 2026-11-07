@@ -193,7 +193,7 @@ model Chat {
 //////////////////////////////////////////////////////
 
 model Job {
-  id String @id @default(cuid())
+  jobId String @id @default(cuid())
 
   // Firebase UID of job owner
   uid String
@@ -231,7 +231,7 @@ model JobMember {
   id String @id @default(cuid())
 
   jobId String
-  job   Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job   Job    @relation(fields: [jobId], references: [jobId], onDelete: Cascade)
 
   // Firebase UID
   uid  String
@@ -251,7 +251,7 @@ model Conversation {
   msgId String @id @default(cuid())
 
   jobId String
-  job   Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job   Job    @relation(fields: [jobId], references: [jobId], onDelete: Cascade)
 
   // Firebase UID; nullable for AI/system messages
   uid String?
@@ -302,7 +302,7 @@ model Quote {
   quoteId String @id @default(cuid())
 
   jobId String
-  job   Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job   Job    @relation(fields: [jobId], references: [jobId], onDelete: Cascade)
 
   // Firebase UID of creator
   uid String

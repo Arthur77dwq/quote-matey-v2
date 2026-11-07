@@ -202,7 +202,7 @@ Examples:
 
 | Field            | Type                | Description                               |
 | ---------------- | ------------------- | ----------------------------------------- |
-| id               | String (PK)         | Unique job identifier                     |
+| jobId            | String (PK)         | Unique job identifier                     |
 | uid              | String              | Firebase UID of job owner                 |
 | chatId           | String (FK, Unique) | Associated chat                           |
 | title            | String              | Short job title                           |
@@ -782,7 +782,7 @@ Most identifiers use Prisma's `cuid()` generator.
 | Subscription  | id          |
 | Usage         | id          |
 | Chat          | id          |
-| Job           | id          |
+| Job           | jobId       |
 | JobMember     | id          |
 | Conversation  | msgId       |
 | MessageMedia  | id          |
@@ -798,11 +798,11 @@ Most identifiers use Prisma's `cuid()` generator.
 | ------------- | -------------------------- | --------------------------------------------- |
 | PlanLimit     | plan_id                    | Plan.id                                       |
 | Subscription  | plan_id                    | Plan.id                                       |
-| Job           | chatId                     | Chat.id                                       |
-| JobMember     | jobId                      | Job.id                                        |
-| Conversation  | jobId                      | Job.id                                        |
+| Job           | chatId                     | Chat.jobId                                    |
+| JobMember     | jobId                      | Job.jobId                                     |
+| Conversation  | jobId                      | Job.jobId                                     |
 | MessageMedia  | msgId                      | Conversation.msgId                            |
-| Quote         | jobId                      | Job.id                                        |
+| Quote         | jobId                      | Job.jobId                                     |
 | Quote         | quoteId + currentVersionId | QuoteVersion.quoteId + QuoteVersion.versionId |
 | QuoteVersion  | quoteId                    | Quote.quoteId                                 |
 | QuoteAccess   | quoteId                    | Quote.quoteId                                 |

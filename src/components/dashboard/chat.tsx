@@ -463,11 +463,13 @@ export function ChatContent() {
               )}
             >
               {messages?.length <= 0 && (
-                <NoHistory
-                  className="justify-self-start"
-                  promptSetter={setInput}
-                  promptSuggestion={suggestion}
-                />
+                <div className="w-full h-full flex items-center justify-center">
+                  <NoHistory
+                    className="justify-self-start"
+                    promptSetter={setInput}
+                    promptSuggestion={suggestion}
+                  />
+                </div>
               )}
 
               {/* Fixed Input Area */}

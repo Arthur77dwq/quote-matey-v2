@@ -44,7 +44,6 @@ export async function Chat({
 
           if (accumulatedText) {
             return {
-              id: data.id,
               role: data.role,
               parts: [
                 {
