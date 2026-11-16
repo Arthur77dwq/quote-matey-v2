@@ -2,7 +2,9 @@
 
 import { redirect } from 'next/navigation';
 
+import { extractCurrectMessage } from '@/app/api/chat/route';
 import { withServerActionAuth } from '@/lib/auth/withAuth';
+import { createChat } from '@/services/chat/create.service';
 
 export async function newJobId() {
   return withServerActionAuth(async () => {
@@ -10,10 +12,13 @@ export async function newJobId() {
   });
 }
 
-export async function newChat() {
-  return withServerActionAuth(async () => {
-    const newJobId = crypto.randomUUID();
-    redirect(`/dashboard/chat/${newJobId}`);
+export async function newChat(formData: FormData) {
+  return withServerActionAuth(async (uid) => {
+    const rawMessages = formData.get('messages');
+    const messages = rawMessages ? JSON.parse(rawMessages.toString()) : [];
+    const { msg } = extractCurrectMessage(messages);
+    const chat = await createChat({ uid, message: msg || '' });
+    redirect(`/dashboard/chat/${chat.jobId}`);
   });
 }
 

@@ -9,11 +9,13 @@ import {
   useEffect,
   useRef,
   useState,
+  useTransition,
 } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { toast } from 'sonner';
 
 import { ACTIONS } from '@/app/dashboard/actions';
+import { newChat } from '@/app/dashboard/actions/chat';
 import { DATA } from '@/app/dashboard/chat/data';
 import {
   Sidebar,
@@ -124,6 +126,15 @@ export function InputArea({
         disabled={disabled}
         className="w-full flex-1 resize-none bg-transparent px-4 py-3 text-foreground placeholder:overflow-hidden placeholder:whitespace-nowrap placeholder:text-muted-foreground focus:outline-none min-h-12 max-h-32"
         style={{ height: 'auto' }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            const form = e.currentTarget.form;
+            if (form) {
+              form.requestSubmit();
+            }
+          }
+        }}
         onInput={(e) => {
           const target = e.target as HTMLTextAreaElement;
           target.style.height = 'auto';
@@ -218,7 +229,7 @@ export function Message({
   if (message.length <= 0) return null;
 
   return (
-    <div className="w-full h-full overflow-y-auto scrollbar-none px-4 sm:px-6 pt-20 pb-40">
+    <div className="w-full h-full overflow-y-auto scrollbar-none px-4 sm:px-6 pt-20 pb-5">
       <div className="space-y-6">
         {message.map((message) => {
           const isUser = message.role === 'user';
@@ -226,6 +237,7 @@ export function Message({
           return (
             <div
               key={message.id}
+              id={message.id}
               className={`flex gap-4 ${isUser ? 'justify-end' : 'justify-start'}`}
             >
               <div className="flex flex-row items-end gap-1.5 max-w-2/3">
@@ -272,6 +284,7 @@ export function Message({
                         return (
                           <div
                             key={`${i}${message.id}`}
+                            id={`${i}${message.id}`}
                             className={`relative rounded-2xl px-5 py-2 min-h-10 flex justify-center items-center ${
                               isUser
                                 ? 'bg-[#0a1628] text-white'
@@ -351,6 +364,7 @@ export function ChatContent() {
   const [messages, setMessages] = useState<Message[]>([]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [files, setFiles] = useState<PreviewFile[]>([]);
+  const { pageInfo } = usePage();
   const [suggestion] = useState([
     {
       suggest: 'create a quote for a bathroom renovation',
@@ -366,7 +380,7 @@ export function ChatContent() {
       fullPrompt: 'Update the job details. Provide details here:',
     },
   ]);
-
+  const [startTransition] = useTransition();
   const { user } = useAuth();
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
@@ -414,10 +428,18 @@ export function ChatContent() {
     setIsLoading(true);
 
     setMessages((prev) => [...prev, preparedMessage]);
-    Chat({ messages: preparedMessage }).then((response) => {
-      setMessages((prev) => [...prev, response]);
-      setIsLoading(false);
-    });
+    if (pageInfo?.jobDetails.jobId) {
+      Chat({ messages: preparedMessage }).then((response) => {
+        setMessages((prev) => [...prev, response]);
+        setIsLoading(false);
+      });
+    } else {
+      startTransition(async () => {
+        const chatData = new FormData();
+        chatData.append('messages', JSON.stringify([preparedMessage]));
+        await newChat(chatData);
+      });
+    }
   };
 
   useEffect(() => {
@@ -454,24 +476,24 @@ export function ChatContent() {
           />
 
           <div className="flex flex-col items-center gap-5 h-full w-full">
-            <Message message={messages} isLoading={isLoading} />
+            {messages?.length > 0 && (
+              <Message message={messages} isLoading={isLoading} />
+            )}
 
+            {messages?.length <= 0 && (
+              <div className="w-full h-full flex items-center justify-center">
+                <NoHistory
+                  className="justify-self-start"
+                  promptSetter={setInput}
+                  promptSuggestion={suggestion}
+                />
+              </div>
+            )}
             <div
               className={cn(
-                'w-full flex flex-col items-center justify-between py-5',
-                messages?.length <= 0 ? 'h-full' : 'h-fit',
+                'w-full flex flex-col items-center justify-between py-5 h-fit',
               )}
             >
-              {messages?.length <= 0 && (
-                <div className="w-full h-full flex items-center justify-center">
-                  <NoHistory
-                    className="justify-self-start"
-                    promptSetter={setInput}
-                    promptSuggestion={suggestion}
-                  />
-                </div>
-              )}
-
               {/* Fixed Input Area */}
               <ChatInput
                 {...{
@@ -709,7 +731,11 @@ export function ChatUI({ data }: { data: typeof DATA }) {
         </TabsList>
       )}
       {data.navigation.link.map((each, i) => (
-        <TabsContent key={i} value={each.value} className="h-full w-full">
+        <TabsContent
+          key={i}
+          value={each.value}
+          className="h-full w-full flex items-center"
+        >
           <ComponentRender name={each.linkTo} />
         </TabsContent>
       ))}
