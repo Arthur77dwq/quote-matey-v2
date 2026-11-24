@@ -1,3 +1,5 @@
+import { HeaderType } from '@/types/dashboard';
+
 export type QuoteStatus = 'Draft' | 'Sent' | 'Accepted' | 'Open';
 
 export type QuoteRecord = {
@@ -156,3 +158,20 @@ export const MATERIALS = [
   ['Plumbing Fixtures & Fittings', '$350 – $500'],
   ['Waterproofing Materials', '$200 – $300'],
 ] as const;
+
+export const HEADER: HeaderType = {
+  jobDetails: {
+    jobId: null,
+  },
+  content: {
+    active: true,
+    title: {
+      active: true,
+      content: 'Quotes',
+    },
+    description: {
+      active: true,
+      content: 'View, manage and track all your quotes',
+    },
+  },
+};

@@ -21,9 +21,11 @@ import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { usePage } from '@/context/PageContext';
 import { cn } from '@/lib/utils';
 
 import {
+  HEADER,
   MATERIALS,
   QUOTE_TABS,
   QuoteRecord,
@@ -80,13 +82,13 @@ const DEFAULT_SECTIONS: QuoteSections = {
 };
 
 const fieldClass =
-  'w-full rounded-md border border-[#DFE3E8] bg-white px-2 py-1.5 text-[0.6875rem] text-[#20242A] outline-none focus:border-[#FF5A1F]';
+  'w-full rounded-md border border-[#DFE3E8] bg-white px-2 py-1.5 text-overline text-[#20242A] outline-none focus:border-[#FF5A1F]';
 
 function StatusBadge({ status }: { status: QuoteStatus }) {
   return (
     <span
       className={cn(
-        'inline-flex min-w-14 items-center justify-center rounded-lg px-2.5 py-1 text-[0.6875rem] font-semibold',
+        'inline-flex min-w-14 items-center justify-center rounded-lg px-2.5 py-1 text-overline font-semibold',
         statusStyles[status],
       )}
     >
@@ -167,7 +169,7 @@ function QuoteRow({
                       onSelect();
                       onToggleMenu();
                     }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                    className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
                   >
                     Open quote
                   </button>
@@ -178,7 +180,7 @@ function QuoteRow({
                       onDuplicate();
                       onToggleMenu();
                     }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                    className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
                   >
                     Duplicate
                   </button>
@@ -189,7 +191,7 @@ function QuoteRow({
                       onMarkSent();
                       onToggleMenu();
                     }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                    className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
                   >
                     Mark as sent
                   </button>
@@ -197,7 +199,7 @@ function QuoteRow({
               )}
             </span>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-[#68717D]">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-overline text-[#68717D]">
             <span>ID: {quote.jobId}</span>
             <span>•</span>
             <span className="truncate">{quote.customer}</span>
@@ -205,7 +207,7 @@ function QuoteRow({
         </div>
       </div>
 
-      <div className="flex sm:hidden items-center justify-between pt-1 border-t border-[#F0F2F5] text-[0.6875rem]">
+      <div className="flex sm:hidden items-center justify-between pt-1 border-t border-[#F0F2F5] text-overline">
         <StatusBadge status={quote.status} />
         <div className="text-center">
           <strong className="block text-[0.8125rem] font-semibold text-[#20242A]">
@@ -236,10 +238,10 @@ function QuoteRow({
           <strong className="block truncate text-[0.8125rem] font-semibold text-[#20242A]">
             {quote.title}
           </strong>
-          <span className="mt-1 block text-[0.6875rem] text-[#68717D]">
+          <span className="mt-1 block text-overline text-[#68717D]">
             ID: {quote.jobId}
           </span>
-          <span className="mt-0.5 block truncate text-[0.6875rem] text-[#68717D]">
+          <span className="mt-0.5 block truncate text-overline text-[#68717D]">
             {quote.customer}
           </span>
         </span>
@@ -251,11 +253,11 @@ function QuoteRow({
         <strong className="block text-[0.8125rem] font-semibold text-[#20242A]">
           {quote.price}
         </strong>
-        <span className="mt-1 block text-[0.6875rem] text-[#68717D]">
+        <span className="mt-1 block text-overline text-[#68717D]">
           {quote.hours}
         </span>
       </span>
-      <span className="hidden sm:block text-right text-[0.6875rem] leading-5 text-[#68717D]">
+      <span className="hidden sm:block text-right text-overline leading-5 text-[#68717D]">
         <span className="block">{quote.date}</span>
         <span className="block">{quote.time}</span>
       </span>
@@ -281,7 +283,7 @@ function QuoteRow({
                 onSelect();
                 onToggleMenu();
               }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+              className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
             >
               Open quote
             </button>
@@ -292,7 +294,7 @@ function QuoteRow({
                 onDuplicate();
                 onToggleMenu();
               }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+              className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
             >
               Duplicate
             </button>
@@ -303,7 +305,7 @@ function QuoteRow({
                 onMarkSent();
                 onToggleMenu();
               }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+              className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
             >
               Mark as sent
             </button>
@@ -369,7 +371,7 @@ function EditorFooter({
       <button
         type="button"
         onClick={onCancel}
-        className="h-7 rounded-md border border-[#DFE3E8] px-3 text-[0.6875rem] font-semibold text-[#4E5661] hover:bg-[#F5F7F9]"
+        className="h-7 rounded-md border border-[#DFE3E8] px-3 text-overline font-semibold text-[#4E5661] hover:bg-[#F5F7F9]"
       >
         Cancel
       </button>
@@ -377,7 +379,7 @@ function EditorFooter({
         type="button"
         onClick={onSave}
         disabled={saveDisabled}
-        className="h-7 rounded-md bg-[#FF4F12] px-3 text-[0.6875rem] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-7 rounded-md bg-[#FF4F12] px-3 text-overline font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         Save
       </button>
@@ -560,7 +562,7 @@ function MaterialsEditor({
       <button
         type="button"
         onClick={addRow}
-        className="flex items-center gap-1.5 text-[0.6875rem] font-semibold text-[#FF5A1F]"
+        className="flex items-center gap-1.5 text-overline font-semibold text-[#FF5A1F]"
       >
         <Plus className="size-3.5" /> Add material
       </button>
@@ -651,21 +653,21 @@ function QuoteActions({
         <button
           type="button"
           onClick={onExport}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md bg-[#FF4F12] text-[0.6875rem] font-semibold text-white transition hover:bg-[#e0450f]"
+          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md bg-[#FF4F12] text-overline font-semibold text-white transition hover:bg-[#e0450f]"
         >
           <FileDown className="size-3.5" /> Export PDF
         </button>
         <button
           type="button"
           onClick={onCopy}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
+          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Copy className="size-3.5" /> Copy Quote
         </button>
         <button
           type="button"
           onClick={onMarkSent}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
+          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Send className="size-3.5" /> Mark as Sent
         </button>
@@ -673,7 +675,7 @@ function QuoteActions({
           type="button"
           onClick={() => setMoreOpen((current) => !current)}
           aria-expanded={moreOpen}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
+          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Ellipsis className="size-3.5" /> More Actions
         </button>
@@ -761,7 +763,7 @@ function JobDetails({ quote }: { quote: QuoteRecord }) {
               className="object-cover"
             />
             {index === 2 && (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-[0.6875rem] font-semibold text-white">
+              <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-overline font-semibold text-white">
                 +2
               </span>
             )}
@@ -827,7 +829,7 @@ function QuoteDetails({
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[0.6875rem] font-semibold text-[#FF5A1F] hover:bg-[#FFF5F0] min-[1200px]:text-[#4E5661] min-[1200px]:font-medium min-[1200px]:hover:bg-transparent"
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-overline font-semibold text-[#FF5A1F] hover:bg-[#FFF5F0] min-[1200px]:text-[#4E5661] min-[1200px]:font-medium min-[1200px]:hover:bg-transparent"
         >
           <ArrowLeft className="size-3.5" /> Back to quotes
         </button>
@@ -835,7 +837,7 @@ function QuoteDetails({
           <button
             type="button"
             onClick={onDuplicate}
-            className="flex h-8 items-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] px-2.5 sm:px-3 text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
+            className="flex h-8 items-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] px-2.5 sm:px-3 text-overline font-semibold transition hover:bg-neutral-50"
           >
             <Layers className="size-3.5" />
             <span className="hidden sm:inline">Duplicate</span>
@@ -856,7 +858,7 @@ function QuoteDetails({
                   onCopy();
                   setTopMenuOpen(false);
                 }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                className="w-full rounded-md px-3 py-2 text-left text-overline hover:bg-[#F5F7F9]"
               >
                 Copy quote
               </button>
@@ -866,7 +868,7 @@ function QuoteDetails({
                   onExport();
                   setTopMenuOpen(false);
                 }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                className="w-full rounded-md px-3 py-2 text-left text-overline hover:bg-[#F5F7F9]"
               >
                 Export quote
               </button>
@@ -876,7 +878,7 @@ function QuoteDetails({
                   onMarkSent();
                   setTopMenuOpen(false);
                 }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                className="w-full rounded-md px-3 py-2 text-left text-overline hover:bg-[#F5F7F9]"
               >
                 Mark as sent
               </button>
@@ -917,7 +919,7 @@ function QuoteDetails({
                   <Pencil className="size-3.5" />
                 </button>
               </div>
-              <p className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.6875rem] text-[#68717D]">
+              <p className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-overline text-[#68717D]">
                 <span>Job ID: {quote.jobId}</span>
                 <span className="hidden sm:inline h-3 w-px bg-[#D9DDE2]" />
                 <span>Created: Today, 10:24 AM</span>
@@ -934,17 +936,17 @@ function QuoteDetails({
                     setIsEditingName(false);
                   }}
                   disabled={!name.trim()}
-                  className="rounded-md bg-[#FF4F12] px-3 py-1.5 sm:py-2 text-[0.6875rem] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md bg-[#FF4F12] px-3 py-1.5 sm:py-2 text-overline font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Save updates
                 </button>
               )}
-              <button className="rounded-md bg-[#E7F8EB] px-3 py-1.5 sm:py-2 text-[0.6875rem] font-semibold text-[#36A657]">
+              <button className="rounded-md bg-[#E7F8EB] px-3 py-1.5 sm:py-2 text-overline font-semibold text-[#36A657]">
                 {quote.status}⌄
               </button>
             </div>
           </div>
-          <div className="mt-3 sm:mt-5 flex gap-5 sm:gap-8 overflow-x-auto scrollbar-none text-[0.6875rem] font-medium text-[#5F6772]">
+          <div className="mt-3 sm:mt-5 flex gap-5 sm:gap-8 overflow-x-auto scrollbar-none text-overline font-medium text-[#5F6772]">
             {['Summary', 'Versions (2)', 'Activity', 'Details'].map((tab) => (
               <button
                 key={tab}
@@ -984,7 +986,7 @@ function QuoteDetails({
                     }
                   />
                 ) : (
-                  <p className="mt-2 text-[0.6875rem] leading-[1.45] text-[#4E5661]">
+                  <p className="mt-2 text-overline leading-[1.45] text-[#4E5661]">
                     {sections.jobScope}
                   </p>
                 )}
@@ -1016,7 +1018,7 @@ function QuoteDetails({
                     }
                   />
                 ) : (
-                  <div className="mt-2 flex items-center justify-between text-[0.6875rem]">
+                  <div className="mt-2 flex items-center justify-between text-overline">
                     <span>{sections.labourRate}</span>
                     <span className="text-right">
                       <strong className="block text-[#2FAE54]">
@@ -1056,7 +1058,7 @@ function QuoteDetails({
                       {sections.materials.map((material) => (
                         <div
                           key={material.id}
-                          className="flex items-center justify-between text-[0.6875rem]"
+                          className="flex items-center justify-between text-overline"
                         >
                           <span className="flex items-center gap-2 text-[#4E5661]">
                             <span className="grid size-3 grid-cols-2 gap-px">
@@ -1071,7 +1073,7 @@ function QuoteDetails({
                         </div>
                       ))}
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[#EEF0F2] pt-3 text-[0.6875rem] font-semibold">
+                    <div className="mt-3 flex items-center justify-between border-t border-[#EEF0F2] pt-3 text-overline font-semibold">
                       <span>Total Materials</span>
                       <span className="text-[#2FAE54]">
                         {sections.materialsTotal}
@@ -1102,7 +1104,7 @@ function QuoteDetails({
                     }
                   />
                 ) : (
-                  <div className="mt-2 space-y-1.5 text-[0.6875rem]">
+                  <div className="mt-2 space-y-1.5 text-overline">
                     {sections.pricingRows.map((row) => (
                       <div key={row.label} className="flex justify-between">
                         <span>{row.label}</span>
@@ -1138,7 +1140,7 @@ function QuoteDetails({
                     }
                   />
                 ) : (
-                  <p className="mt-2 whitespace-pre-line text-[0.6875rem] leading-[1.55] text-[#4E5661]">
+                  <p className="mt-2 whitespace-pre-line text-overline leading-[1.55] text-[#4E5661]">
                     {sections.customerMessage}
                   </p>
                 )}
@@ -1186,6 +1188,20 @@ export default function QuotesPage() {
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const isLargeScreenRef = useRef(false);
+  const { setPageInfo } = usePage();
+
+  useEffect(() => {
+    const newData = {
+      ...{
+        ...HEADER,
+      },
+    };
+    setPageInfo(newData);
+    return () =>
+      setPageInfo({
+        ...HEADER,
+      });
+  }, [setPageInfo]);
 
   useEffect(() => {
     const checkScreen = () => {
@@ -1376,7 +1392,7 @@ export default function QuotesPage() {
                   setPage(1);
                 }}
                 className={cn(
-                  'flex h-11 sm:h-12 shrink-0 items-center gap-1.5 sm:gap-2 border-b-2 px-1 text-[0.6875rem] font-semibold',
+                  'flex h-11 sm:h-12 shrink-0 items-center gap-1.5 sm:gap-2 border-b-2 px-1 text-overline font-semibold',
                   activeTab === tab.label
                     ? 'border-[#FF5A1F] text-[#FF5A1F]'
                     : 'border-transparent text-[#4E5661]',
@@ -1404,7 +1420,7 @@ export default function QuotesPage() {
                   setPage(1);
                 }}
                 placeholder="Search quotes..."
-                className="min-w-0 flex-1 bg-transparent text-[0.6875rem] outline-none placeholder:text-[#9299A3]"
+                className="min-w-0 flex-1 bg-transparent text-overline outline-none placeholder:text-[#9299A3]"
               />
             </label>
             <button
@@ -1412,7 +1428,7 @@ export default function QuotesPage() {
               onClick={() => setShowFilters((current) => !current)}
               aria-expanded={showFilters}
               className={cn(
-                'flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#DFE3E8] px-3 text-[0.6875rem] font-semibold transition-colors',
+                'flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#DFE3E8] px-3 text-overline font-semibold transition-colors',
                 showFilters
                   ? 'bg-[#FFF1EA] border-[#FF8B5B] text-[#FF5A1F]'
                   : 'bg-white text-[#4E5661]',
@@ -1435,7 +1451,7 @@ export default function QuotesPage() {
                 setStatus(event.target.value);
                 setPage(1);
               }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
+              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-overline font-medium outline-none"
             >
               <option>All Status</option>
               <option>Draft</option>
@@ -1449,7 +1465,7 @@ export default function QuotesPage() {
                 setQuoteType(event.target.value);
                 setPage(1);
               }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
+              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-overline font-medium outline-none"
             >
               <option>All Types</option>
               <option>Bathroom</option>
@@ -1462,7 +1478,7 @@ export default function QuotesPage() {
                 setSortOrder(event.target.value);
                 setPage(1);
               }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
+              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-overline font-medium outline-none"
             >
               <option>Date: Newest</option>
               <option>Date: Oldest</option>
@@ -1470,7 +1486,7 @@ export default function QuotesPage() {
           </div>
 
           {showFilters && (
-            <div className="flex w-full items-center justify-between rounded-md bg-[#F7F8FA] px-3 py-2 text-[0.6875rem] text-[#5F6772]">
+            <div className="flex w-full items-center justify-between rounded-md bg-[#F7F8FA] px-3 py-2 text-overline text-[#5F6772]">
               <span>Use search, status, type, and date to refine quotes.</span>
               <button
                 type="button"
@@ -1511,7 +1527,7 @@ export default function QuotesPage() {
           )}
         </div>
 
-        <footer className="flex shrink-0 flex-col sm:flex-row items-center justify-between gap-2 border-t border-[#E8EAED] px-3 sm:px-6 py-2.5 sm:py-0 h-auto sm:h-12 text-[0.6875rem] text-[#68717D]">
+        <footer className="flex shrink-0 flex-col sm:flex-row items-center justify-between gap-2 border-t border-[#E8EAED] px-3 sm:px-6 py-2.5 sm:py-0 h-auto sm:h-12 text-overline text-[#68717D]">
           <span className="text-center sm:text-left">
             Showing{' '}
             {visibleQuotes.length ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
