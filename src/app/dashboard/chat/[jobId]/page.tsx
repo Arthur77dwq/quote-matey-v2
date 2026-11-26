@@ -11,5 +11,5 @@ type PageProps = {
 export default async function Page({ params }: PageProps) {
   const { jobId } = await params;
 
-  return <ChatPage data={DATA} jobId={jobId} />;
+  return <ChatPage key={'specificChat'} data={DATA} jobId={jobId} />;
 }
