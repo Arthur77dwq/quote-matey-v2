@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GenerateContentConfig, GoogleGenAI } from '@google/genai';
 import { OpenAI } from 'openai';
 import type {
   ChatCompletionAssistantMessageParam,
@@ -75,7 +75,7 @@ export class OpenAIGenAI {
     });
   }
 
-  public async *generate(
+  public async *generateStream(
     model: string,
     maxOutputTokens: number,
     abortTimeout: number,
@@ -124,7 +124,25 @@ export class GoogleAI {
     this.client = new GoogleGenAI({ apiKey });
   }
 
-  public async *generate(
+  public async generate(
+    config: GenerateContentConfig,
+    abortTimeout: number,
+    model: string,
+    messages: Message[],
+  ) {
+    const content = await this.client.models.generateContent({
+      model,
+      contents: messages,
+      config: {
+        ...config,
+        abortSignal: AbortSignal.timeout(abortTimeout),
+      },
+    });
+
+    return content;
+  }
+
+  public async *generateStream(
     model: string,
     maxOutputTokens: number,
     abortTimeout: number,

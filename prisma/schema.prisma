@@ -62,6 +62,14 @@ enum ActivityInitiator {
   USER
 }
 
+enum GenerationStatus {
+  PENDING
+  STREAMING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
 //////////////////////////////////////////////////////
 // PLAN
 //////////////////////////////////////////////////////
@@ -253,11 +261,14 @@ model Conversation {
   jobId String
   job   Job    @relation(fields: [jobId], references: [jobId], onDelete: Cascade)
 
-  // Firebase UID; nullable for AI/system messages
   uid String?
 
   author  MessageAuthor
   message String        @db.Text
+
+  // AI generation lifecycle
+  generationStatus GenerationStatus?
+  errorMessage     String? @db.Text
 
   media MessageMedia[]
 
@@ -266,6 +277,7 @@ model Conversation {
 
   @@index([jobId, createdAt])
   @@index([uid])
+  @@index([generationStatus])
 }
 
 //////////////////////////////////////////////////////

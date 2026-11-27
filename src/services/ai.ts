@@ -51,7 +51,7 @@ async function* generateWithRetry(
 
   while (attempt < MAX_RETRIES) {
     try {
-      yield* ai.generate(
+      yield* ai.generateStream(
         model,
         maxOutputTokens,
         abortTimeout,

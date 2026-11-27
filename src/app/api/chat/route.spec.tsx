@@ -46,7 +46,7 @@ vi.mock('@/constant/ai', () => ({
 
 import { NextRequest } from 'next/server';
 
-import { buildPrompt, extractCurrectMessage, POST } from '@/app/api/chat/route';
+import { buildPrompt, POST } from '@/app/api/chat/route';
 import { Message } from '@/types/chat';
 
 function createRequest<T>(body: T): NextRequest {
@@ -112,6 +112,7 @@ vi.mock('@/services/access', () => ({
 import { MODELS } from '@/constant/ai';
 import { getUserId } from '@/lib/auth/user';
 import { cleanOutput } from '@/lib/utils';
+import { extractCurrectMessage } from '@/lib/utils/chat';
 import { canUserUseFeature } from '@/services/access';
 import { updateUsage } from '@/services/usage';
 
@@ -135,7 +136,12 @@ describe('Chat API', () => {
 
     test('TC-01: Should extract user message.', () => {
       const mockMessages: Message[] = [
-        { id: '1', role: 'user', parts: [{ text: 'leaking tap' }] },
+        {
+          id: '1',
+          role: 'user',
+          status: 'PENDING',
+          parts: [{ text: 'leaking tap' }],
+        },
       ];
 
       const userMessage = extractCurrectMessage(mockMessages);

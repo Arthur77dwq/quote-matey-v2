@@ -52,10 +52,6 @@ export type SideBarType = {
 };
 
 export type HeaderType = {
-  jobDetails: {
-    jobId: string | null;
-    status?: 'Draft' | 'Sent' | 'Approved' | 'Accepted';
-  };
   content: {
     active: boolean;
     icon?: IconType;
@@ -65,6 +61,18 @@ export type HeaderType = {
       content: string;
     };
   };
+};
+
+export type JOBDETAILS = {
+  jobId: string | null;
+  title: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+  analysisNote: string;
+  technicalDetails: { title: string; details: string }[];
+  scope: string;
+  status?: 'Draft' | 'Sent' | 'Approved' | 'Accepted';
 };
 
 export type DashboardData = {
@@ -125,5 +133,9 @@ export type SearchData = {
 
 export type PageContextType = {
   pageInfo: HeaderType | null;
-  setPageInfo: (x: HeaderType) => void;
+  setPageInfo: Dispatch<SetStateAction<HeaderType | null>>;
+};
+export type JobContextType = {
+  job: JOBDETAILS;
+  setJobDetails: Dispatch<SetStateAction<JOBDETAILS | null>>;
 };

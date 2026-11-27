@@ -332,7 +332,7 @@ export function Navbar() {
   return (
     <header className="flex items-center justify-between py-5 h-15 bg-white/80 backdrop-blur-xl border-b  border-neutral-500/20">
       <div className="min-w-md flex items-center">
-        {pageInfo?.content.active && (
+        {pageInfo?.content?.active && (
           <div className="flex items-center gap-2 w-fit">
             {pageInfo.content.icon && pageInfo.content.icon.active && (
               <Icon

@@ -1,23 +1,39 @@
-import { Message } from '@/types/chat';
+import { Message, TextPart } from '@/types/chat';
 
 import { Api } from './api';
 
 export async function Chat({
+  jobId,
   messages,
 }: {
-  messages: Message;
+  jobId: string;
+  messages: Message[];
 }): Promise<Message> {
+  const data: Message = {
+    id: '',
+    role: 'assistant',
+    parts: [],
+    status: 'PENDING',
+  };
   try {
-    const { body } = await Api('/api/chat', {
+    const response = await Api('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        messages: [messages],
+        jobId,
+        messages: messages,
       }),
     });
 
-    if (body !== null) {
-      const reader = body.getReader();
+    if (response.redirected) {
+      window.location.href = new URL(
+        response.url,
+        process.env.NEXT_PUBLIC_APP_URL,
+      ).pathname;
+    }
+
+    if (response.body !== null) {
+      const reader = response.body.getReader();
       const decoder = new TextDecoder();
 
       let buffer = '';
@@ -33,26 +49,39 @@ export async function Chat({
         });
 
         const lines = buffer.split('\n');
-
         buffer = lines.pop() ?? '';
 
-        for (const line of lines) {
-          if (!line.trim()) continue;
+        for (const event of lines) {
+          const line = event.split('\n').find((line) => line);
+          // console.log('lines', event, line);
 
-          const data = JSON.parse(line);
-          if (data) accumulatedText += data.parts[0].text;
+          if (!line) continue;
 
-          if (accumulatedText) {
-            return {
-              role: data.role,
-              parts: [
-                {
-                  text: accumulatedText,
-                },
-              ],
-            };
+          const payload = JSON.parse(line);
+          data.id = payload?.id;
+          const part = payload.parts[0] as TextPart;
+          accumulatedText += part.text;
+
+          switch (payload.type) {
+            case 'start':
+              // Create assistant message
+              break;
+
+            case 'delta':
+              // Append content to assistant message
+              break;
+
+            case 'finish':
+              // Mark assistant message as completed
+              break;
+
+            case 'error':
+              // Handle generation error
+              break;
           }
         }
+
+        return { ...data, parts: [{ text: accumulatedText }] };
       }
     }
   } catch (error: unknown) {
@@ -63,6 +92,8 @@ export async function Chat({
 
       if (error.message.includes('Failed to fetch')) {
         errorMessage = {
+          id: '',
+          status: 'COMPLETED',
           role: 'assistant',
           parts: [
             {
@@ -76,6 +107,8 @@ export async function Chat({
   }
 
   return {
+    id: '',
+    status: 'COMPLETED',
     role: 'assistant',
     parts: [
       {

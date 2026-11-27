@@ -27,5 +27,5 @@ export async function Api(input: RequestInfo, init?: RequestInit) {
   }
 
   if (res.status === 200) return res;
-  return { status: res.status, body: res.body };
+  return { status: res.status, body: res.body } as Response;
 }

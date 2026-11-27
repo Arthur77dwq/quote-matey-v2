@@ -48,6 +48,8 @@ export const prepareMessage = ({
   }
 
   const message: Message = {
+    status: 'PENDING',
+    id: crypto.randomUUID(),
     role: 'user',
     parts: prepareParts(files, null, text),
   };
