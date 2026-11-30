@@ -12,14 +12,18 @@ export default function DashboardLayout({
   const { sidebar } = DASHBOARD_DATA;
 
   return (
-    <section className="relative flex flex-col md:flex-row h-screen w-screen overflow-hidden">
-      <aside className="min-w-fit shrink-0">
+    <section className="relative flex h-screen w-full overflow-hidden">
+      <aside className="shrink-0">
         {sidebar?.active && <SideBar {...sidebar} />}
       </aside>
+
       <PageProvider>
-        <main className="w-full h-screen z-0 flex flex-col">
+        <main className="z-0 flex flex-1 min-w-0 min-h-0 flex-col overflow-hidden">
           <Navbar />
-          <div className="h-full w-full flex overflow-hidden">{children}</div>
+
+          <div className="flex-1 min-w-0 min-h-0 w-full overflow-hidden">
+            {children}
+          </div>
         </main>
       </PageProvider>
     </section>
