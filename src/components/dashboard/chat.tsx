@@ -32,13 +32,16 @@ import UsageLimitNotification from '@/components/ui/usage-limit-notification';
 import { useAuth } from '@/context/AuthContext';
 import { JobProvider, useJob } from '@/context/JobContext';
 import { usePage } from '@/context/PageContext';
-import { clientLogger } from '@/lib/logger';
+import { logger } from '@/lib/logger';
 import { cn, getTimeDifference } from '@/lib/utils';
 import { readAIStream, StreamEvent } from '@/lib/utils/chat';
 import { compressImage } from '@/lib/utils/compress-image';
 import { fileToBase64 } from '@/lib/utils/image-to-base64';
 import { prepareMessage } from '@/lib/utils/message';
+import { chatService } from '@/services/client/chat.service';
+import { jobService } from '@/services/client/job.service';
 import type { Job, Message, Part } from '@/types/chat';
+import { JOBDETAILS } from '@/types/dashboard';
 import { PreviewFile } from '@/types/global';
 
 import { Icon } from '../icon';
@@ -309,7 +312,7 @@ export function MessageComponent({
   if (message.length <= 0) return null;
 
   return (
-    <div className="w-full h-full overflow-y-auto scrollbar-none px-4 sm:px-6 pt-20 pb-5">
+    <div className="w-full min-h-full px-4 sm:px-6 pt-20 pb-5">
       <div className="space-y-6">
         {message.map((message) => {
           const isUser = message.role === 'user';
@@ -385,7 +388,9 @@ export function RecentChats({
   data,
   suggestion,
   set,
+  className,
 }: {
+  className?: string;
   data: Job[];
   suggestion: {
     suggest: string;
@@ -394,9 +399,15 @@ export function RecentChats({
   set: (x: string) => void;
 }) {
   const [isFull, setIsFull] = useState(false);
+  const visibleData = isFull ? data : data.slice(-5);
 
   return (
-    <div className="max-w-200 h-full flex flex-col items-center justify-center gap-6 py-4 px-2">
+    <div
+      className={cn(
+        'lg:max-w-[60%] h-full w-full justify-self-center flex flex-col items-center justify-center gap-4 py-4 px-2',
+        className,
+      )}
+    >
       {!isFull && (
         <div className="flex flex-col items-center gap-2">
           <span className="size-15 rounded-full flex justify-center items-center bg-neutral-300/10">
@@ -406,7 +417,7 @@ export function RecentChats({
               strokeWidth={1.8}
             />
           </span>
-          <h1 className="text-neutral-900 text-[1.625rem] font-bold">
+          <h1 className="text-neutral-900 text-center text-[1.625rem] font-bold">
             What are we quoting today?
           </h1>
           <span className="text-neutral-300 text-[.875rem]">
@@ -420,7 +431,7 @@ export function RecentChats({
                 strokeWidth={1.8}
               />
               <span
-                className="rounded-full p-2.5 text-neutral-400 text-xs bg-white border border-neutral-100"
+                className="cursor-pointer rounded-full p-2.5 text-neutral-400 text-xs bg-white border border-neutral-100"
                 onClick={() => set(suggestion.fullPrompt)}
               >
                 {suggestion.suggest}
@@ -430,14 +441,14 @@ export function RecentChats({
         </div>
       )}
 
+      {/* recent */}
       <div
         className={cn(
-          'w-full h-full flex flex-col items-center gap-2',
-          isFull ? 'overflow-y-auto' : 'overflow-hidden',
+          'w-full flex flex-col items-start gap-2 overflow-hidden',
+          isFull ? 'h-full' : 'h-[42%] lg:h-[47%]',
         )}
       >
-        {/* recent */}
-        <div className="w-full flex flex-col justify-center gap-2">
+        <div className="w-full h-fit flex flex-col justify-center gap-2">
           <div className="flex justify-between w-full">
             <div className="flex items-center gap-1">
               <Icon
@@ -448,11 +459,15 @@ export function RecentChats({
               <span className="text-neutral-900 text-md">Recent</span>
             </div>
             <button
-              onClick={() => setIsFull(true)}
+              onClick={() => setIsFull((prev) => !prev)}
               className="cursor-pointer text-[#FF5000] text-sm font-semibold flex items-center gap-1"
             >
-              <span>View all</span>
-              <Icon name="ArrowRight" className="size-4" strokeWidth={2} />
+              {!isFull && <span>View all</span>}
+              <Icon
+                name={isFull ? 'X' : 'ArrowRight'}
+                className="size-4"
+                strokeWidth={2}
+              />
             </button>
           </div>
           <p className="text-xs text-neutral-300">
@@ -460,67 +475,74 @@ export function RecentChats({
             quotes shown for this preview.
           </p>
         </div>
-        <div className="w-full flex flex-col gap-2">
-          {data.map((job: Job) => (
-            <div
-              key={job.jobId}
-              className="shadow-2xs px-4 h-22.75 border border-neutral-300/30 rounded-[0.75rem] w-full flex items-center justify-between"
-            >
-              <div className="w-1/2 flex items-center gap-2">
-                <span className="size-11.5 bg-neutral-300/15 rounded-[.625rem] flex items-center justify-center">
-                  <Icon
-                    name="FileText"
-                    className="text-neutral-500 size-[1.09rem]"
-                    strokeWidth={1.8}
-                  />
-                </span>
-                <div className="w-full overflow-hidden flex flex-col justify-center gap-1">
-                  <p className="font-bold text-neutral-800 text-body-xs">
-                    {job.title}
-                  </p>
-                  <p className="text-nowrap text-neutral-300 text-sm">
-                    {job.description}
-                  </p>
+        <div
+          className={cn(
+            'w-full flex items-start justify-center',
+            isFull ? 'h-full overflow-y-scroll' : 'h-fit overflow-hidden',
+          )}
+        >
+          <div className="w-full h-auto flex flex-col-reverse gap-2">
+            {visibleData.map((job: Job) => (
+              <div
+                key={job.jobId}
+                className="bg-white shadow-2xs px-4 h-22.75 border border-neutral-300/30 rounded-[0.75rem] w-full flex items-center justify-between"
+              >
+                <div className="w-1/2 flex items-center gap-2">
+                  <span className="size-11.5 bg-neutral-300/15 rounded-[.625rem] flex items-center justify-center">
+                    <Icon
+                      name="FileText"
+                      className="text-neutral-500 size-[1.09rem]"
+                      strokeWidth={1.8}
+                    />
+                  </span>
+                  <div className="w-full overflow-hidden flex flex-col justify-center gap-1">
+                    <p className="font-bold text-neutral-800 text-body-xs">
+                      {job.title}
+                    </p>
+                    <p className="text-nowrap text-neutral-300 text-sm">
+                      {job.description}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="w-fit flex items-center gap-5">
-                <div className="flex flex-col justify-center text-xs gap-2">
-                  <span
-                    className={cn(
-                      'w-fit flex items-center justify-center py-1 px-2.25 rounded-[.375rem] font-semibold',
-                      job.status === 'DRAFT'
-                        ? 'bg-neutral-400/15 text-neutral-500/80'
-                        : 'text-green-800 bg-green-300/50',
-                    )}
-                  >
-                    {String(job.status).toLowerCase()}
-                  </span>
-                  <span className="text-neutral-500 font-normal">
-                    Quote generated
-                  </span>
-                </div>
-                <div className="w-fit flex flex-col items-center justify-center gap-2">
-                  <span className="text-neutral-500/80 font-normal text-xs">
-                    {getTimeDifference(job.updatedAt)}
-                  </span>
-                  <Link
-                    href={`/dashboard/chat/${job.jobId}`}
-                    className="hover:underline text-[#FF5000] font-semibold flex items-center justify-center"
-                  >
-                    <span className="text-sm">Continue</span>
-                    <span>
-                      <Icon
-                        name="ArrowRight"
-                        className="size-4"
-                        strokeWidth={2}
-                      />
+                <div className="w-fit flex items-center gap-5">
+                  <div className="flex flex-col justify-center text-xs gap-2">
+                    <span
+                      className={cn(
+                        'w-fit flex items-center justify-center py-1 px-2.25 rounded-[.375rem] font-semibold',
+                        job.status === 'DRAFT'
+                          ? 'bg-neutral-400/15 text-neutral-500/80'
+                          : 'text-green-800 bg-green-300/50',
+                      )}
+                    >
+                      {String(job.status).toLowerCase()}
                     </span>
-                  </Link>
+                    <span className="text-neutral-500 font-normal">
+                      Quote generated
+                    </span>
+                  </div>
+                  <div className="w-fit flex flex-col items-center justify-center gap-2">
+                    <span className="text-neutral-500/80 font-normal text-xs">
+                      {getTimeDifference(job.updatedAt)}
+                    </span>
+                    <Link
+                      href={`/dashboard/chat/${job.jobId}`}
+                      className="hover:underline text-[#FF5000] font-semibold flex items-center justify-center"
+                    >
+                      <span className="text-sm">Continue</span>
+                      <span>
+                        <Icon
+                          name="ArrowRight"
+                          className="size-4"
+                          strokeWidth={2}
+                        />
+                      </span>
+                    </Link>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -713,25 +735,10 @@ export function ChatContent() {
   );
 
   const getHistory = useCallback(async () => {
-    const response = await fetch(
-      `/api/chat/history?jobId=${encodeURIComponent(job.jobId || '')}`,
-      {
-        method: 'GET',
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error('Failed to fetch chat history');
+    if (job.jobId) {
+      const response = await chatService.getHistory(job.jobId);
+      await readAIStream(response, eventMapper);
     }
-
-    if (response.redirected) {
-      window.location.href = new URL(
-        response.url,
-        process.env.NEXT_PUBLIC_APP_URL,
-      ).pathname;
-    }
-
-    await readAIStream(response, eventMapper);
   }, [job.jobId]);
 
   const reGenerate = useCallback(
@@ -755,10 +762,7 @@ export function ChatContent() {
   );
 
   const getAllRecent = useCallback(async () => {
-    const response = await fetch('/api/jobs', { method: 'GET' });
-
-    if (!response.ok) throw new Error('Failed to fetch recent jobs');
-    const data = await response.json();
+    const data = await jobService.getAll();
     return data;
   }, []);
 
@@ -806,17 +810,16 @@ export function ChatContent() {
           setIsHistoryLoaded(true);
         }
       } catch (e) {
-        clientLogger.error(`${e}`);
+        logger.error(`${e}`);
       }
     };
 
     const loadRecentJobs = async () => {
       try {
         const data = await getAllRecent();
-
         setRecent(data);
       } catch (e) {
-        clientLogger.error(`${e}`);
+        logger.error(`${e}`);
       }
     };
 
@@ -848,7 +851,6 @@ export function ChatContent() {
 
     sendMessage({}).catch(() => {
       generationStarted.current = null;
-      // console.error('Generation failed:', error);
     });
   }, [job.jobId, isHistoryLoaded, messages, sendMessage]);
 
@@ -866,77 +868,67 @@ export function ChatContent() {
   }, [user?.subscription]);
 
   return (
-    <div className="w-full h-full flex items-center justify-center">
-      <div className="bg-linear-to-br from-slate-50 via-white to-orange-50/30 w-full h-full flex flex-col justify-center">
-        <div
-          {...getRootProps()}
-          className={'flex flex-col items-center justify-center h-full w-full'}
-        >
-          {isDragActive && (
-            <div className="text-white fixed inset-0 bg-black/50 z-50 flex items-center justify-center pointer-events-none">
-              <p className="text-lg font-medium">Drop here</p>
-            </div>
-          )}
-
-          <input
-            {...getInputProps({
-              accept: 'image/*',
-              capture: 'environment',
-            })}
-          />
-
-          <div className="flex flex-col items-center gap-5 h-full w-full">
-            {messages?.length > 0 && (
-              <MessageComponent
-                {...{
-                  reGenerate,
-                  message: messages,
-                  isLoading: isLoading || isPending,
-                }}
-              />
-            )}
-
-            {messages?.length <= 0 &&
-              (job.jobId !== null ? (
-                <div className="w-full h-full flex items-center justify-center">
-                  <NoHistory
-                    className="justify-self-start"
-                    promptSetter={setInput}
-                    promptSuggestion={suggestion}
-                  />
-                </div>
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <RecentChats
-                    {...{
-                      data: recent,
-                      set: setInput,
-                      suggestion: suggestion.length > 0 ? suggestion[0] : null,
-                    }}
-                  />
-                </div>
-              ))}
-            <div
-              className={cn(
-                'w-full flex flex-col items-center justify-between py-5 h-fit',
-              )}
-            >
-              {/* Fixed Input Area */}
-              <ChatInput
-                ref={inputRef}
-                {...{
-                  disabled: isLoading || isPending || input.length < 1,
-                  input,
-                  onSubmit,
-                  isLoading: isLoading || isPending,
-                  filePicker: open,
-                  files,
-                  removeFileHandler: onFileRemove,
-                  onChange: setInput,
-                }}
-              />
-            </div>
+    <div className="flex flex-1 min-h-0 min-w-0 w-full flex-col overflow-hidden">
+      <div
+        {...getRootProps()}
+        className="relative flex flex-1 min-h-0 min-w-0 w-full flex-col overflow-hidden"
+      >
+        {isDragActive && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 text-white pointer-events-none">
+            <p className="text-lg font-medium">Drop here</p>
           </div>
+        )}
+
+        <input
+          {...getInputProps({
+            accept: 'image/*',
+            capture: 'environment',
+          })}
+        />
+
+        {/* Messages */}
+        <div className="flex-1 min-h-0 min-w-0 w-full overflow-y-auto">
+          {messages.length > 0 ? (
+            <MessageComponent
+              {...{
+                reGenerate,
+                message: messages,
+                isLoading: isLoading || isPending,
+              }}
+            />
+          ) : job.jobId === undefined && recent.length === 0 ? (
+            <NoHistory
+              className="justify-self-start"
+              promptSetter={setInput}
+              promptSuggestion={suggestion}
+            />
+          ) : (
+            <RecentChats
+              {...{
+                data: recent,
+                set: setInput,
+                suggestion: suggestion.length > 0 ? suggestion[0] : null,
+              }}
+              className="h-full"
+            />
+          )}
+        </div>
+
+        {/* Input */}
+        <div className="w-full shrink-0 flex justify-center pt-2 pb-4">
+          <ChatInput
+            ref={inputRef}
+            {...{
+              disabled: isLoading || isPending || input.length < 1,
+              input,
+              onSubmit,
+              isLoading: isLoading || isPending,
+              filePicker: open,
+              files,
+              removeFileHandler: onFileRemove,
+              onChange: setInput,
+            }}
+          />
         </div>
       </div>
     </div>
@@ -1104,7 +1096,7 @@ export function ChatNavigation({
   }[];
 }) {
   return (
-    <div className={cn('max-w-fit h-15 flex gap-2', className)}>
+    <div className={cn('max-w-fit h-full flex gap-2', className)}>
       {link.map((each, i) => (
         <TabsTrigger
           key={i}
@@ -1123,8 +1115,8 @@ export function CustomSideBarTrigger({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'px-1 flex items-center justify-center',
-        sidebar.open ? ' bg-neutral-300/10 h-full' : 'h-fit',
+        'px-1 flex items-center justify-center h-full',
+        sidebar.open && 'bg-neutral-300/10 ',
         className,
       )}
     >
@@ -1146,24 +1138,26 @@ export function CustomSideBarTrigger({ className }: { className?: string }) {
 
 export function ChatUI({ data }: { data: typeof DATA }) {
   const { job } = useJob();
+
   return (
     <Tabs
       defaultValue="chat"
-      className="w-full h-full flex items-center justify-center"
+      className="flex flex-1 min-h-0 min-w-0 w-full flex-col overflow-hidden"
     >
       {job.jobId && (
         <TabsList
           variant="line"
-          className="w-full h-10 px-5 flex flex-col items-start bg-white border-b border-neutral-500/20 rounded-none"
+          className="w-full shrink-0 h-10 px-5 flex items-center justify-start bg-white border-b border-neutral-500/20 rounded-none"
         >
           <ChatNavigation link={data.navigation.link} />
         </TabsList>
       )}
-      {data.navigation.link.map((each, i) => (
+
+      {data.navigation.link.map((each) => (
         <TabsContent
-          key={i}
+          key={each.id}
           value={each.value}
-          className="h-full w-full flex items-center"
+          className="flex flex-1 min-h-0 min-w-0 w-full mt-0 overflow-hidden"
         >
           <ComponentRender name={each.linkTo} />
         </TabsContent>
@@ -1174,19 +1168,19 @@ export function ChatUI({ data }: { data: typeof DATA }) {
 
 export function ChatPage({
   data,
-  jobId,
+  job,
 }: {
   data: typeof DATA;
-  jobId?: string;
+  job?: JOBDETAILS;
 }) {
   const { setPageInfo } = usePage();
 
   useEffect(() => {
     setPageInfo(data.header);
-  }, [data, jobId, setPageInfo]);
+  }, [data, setPageInfo]);
 
   return (
-    <JobProvider initialJob={{ jobId: jobId ?? null }}>
+    <JobProvider initialJob={job}>
       <Suspense
         fallback={
           <div className="min-h-full bg-linear-to-br from-slate-50 via-white to-orange-50/30 flex items-center justify-center">
@@ -1199,26 +1193,35 @@ export function ChatPage({
       >
         <SidebarProvider
           defaultOpen={false}
-          style={
-            {
-              '--sidebar-width': '40rem',
-              // '--sidebar-width-mobile': '20rem',
-            } as React.CSSProperties
-          }
-          className="min-h-full w-full flex justify-center"
+          className="
+  h-[calc(100dvh-68px)]
+  min-h-0
+  w-full
+  flex
+  overflow-hidden
+  [--sidebar-width:100vw]
+  [--sidebar-width-mobile:100vw]
+  lg:[--sidebar-width:50vw]
+"
         >
-          <div className="w-full h-full flex flex-col items-center">
-            {jobId && <ChatHeader />}
+          <div className="w-full h-full min-h-0 flex flex-col">
+            {job && job.jobId && <ChatHeader />}
 
-            <div className="h-full w-full flex items-center">
-              <div className="h-full w-full flex flex-col items-center">
-                {jobId && <ChatDescription />}
+            <div className="flex flex-1 min-h-0 w-full">
+              <div className="flex flex-1 min-h-0 min-w-0 w-full flex-col items-center">
+                {job?.jobId && (
+                  <div className="shrink-0 w-full">
+                    <ChatDescription />
+                  </div>
+                )}
+
                 <ChatUI data={data} />
               </div>
-              {jobId && (
+
+              {job?.jobId && (
                 <>
                   <CustomSideBarTrigger />
-                  <Sidebar side="right" className="border-none">
+                  <Sidebar side="right" className="border-none ">
                     <SidebarHeader />
                     <SidebarContent>
                       <SidebarGroup />
