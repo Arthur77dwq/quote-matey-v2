@@ -160,9 +160,6 @@ export const MATERIALS = [
 ] as const;
 
 export const HEADER: HeaderType = {
-  jobDetails: {
-    jobId: null,
-  },
   content: {
     active: true,
     title: {

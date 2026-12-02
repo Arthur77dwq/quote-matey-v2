@@ -55,3 +55,17 @@ export const prepareMessage = ({
   };
   return message;
 };
+
+export const copyToClipboard = async ({
+  text,
+  messageId,
+  setCopiedId,
+}: {
+  text: string;
+  messageId: string;
+  setCopiedId: (id: string | null) => void;
+}) => {
+  await navigator.clipboard.writeText(text);
+  setCopiedId(messageId);
+  setTimeout(() => setCopiedId(null), 2000);
+};

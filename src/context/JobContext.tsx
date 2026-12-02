@@ -9,9 +9,11 @@ export function JobProvider({
   initialJob,
 }: {
   children: ReactNode;
-  initialJob: JOBDETAILS;
+  initialJob?: JOBDETAILS;
 }) {
-  const [contextData, setContextData] = useState<JOBDETAILS>(initialJob);
+  const [contextData, setContextData] = useState<JOBDETAILS>(
+    initialJob || ({} as JOBDETAILS),
+  );
 
   const value: JobContextType = useMemo(
     () => ({
@@ -27,7 +29,7 @@ export function JobProvider({
 export function useJob() {
   const context = useContext(JobContext);
   if (!context) {
-    throw new Error('usePage must be used within an PageProvider');
+    throw new Error('useJob must be used within an JobProvider');
   }
   return context;
 }

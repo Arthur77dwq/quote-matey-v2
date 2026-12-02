@@ -104,7 +104,7 @@ export type StreamEvent =
       type: 'text_delta';
       messageId: string;
       content: string;
-      status: GenerationStatus;
+      status?: GenerationStatus;
     }
   | {
       type: 'notification';

@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { prisma } from '@/lib/prisma';
 
 export async function isJobExist({
@@ -39,4 +41,31 @@ export async function getAllJob({ uid }: { uid: string }) {
   if (!jobs || jobs.length === 0) return null;
 
   return jobs;
+}
+
+export async function getJobById({
+  uid,
+  jobId,
+}: {
+  uid: string;
+  jobId: string;
+}) {
+  const job = await prisma.job.findUnique({
+    where: { uid, jobId },
+    select: {
+      jobId: true,
+      analysisNote: true,
+      description: true,
+      scope: true,
+      status: true,
+      technicalDetails: true,
+      title: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!job) return null;
+
+  return job;
 }

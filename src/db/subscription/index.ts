@@ -1,3 +1,4 @@
+import 'server-only';
 export { createPendingSubscription } from './create';
 export { getSubscriptionByUser } from './read';
 export {

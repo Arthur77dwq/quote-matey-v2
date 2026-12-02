@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { withServerActionAuth } from '@/lib/auth/withAuth';
 import { extractCurrectMessage } from '@/lib/utils/chat';
-import { createChat } from '@/services/chat/create.service';
+import { chat } from '@/services/server/chat.service';
 
 export async function newJobId() {
   return withServerActionAuth(async () => {
@@ -18,8 +18,8 @@ export async function newChat(formData: FormData) {
     const message = rawMessage ? JSON.parse(rawMessage.toString()) : null;
     if (message) {
       const { msg } = extractCurrectMessage(message);
-      const chat = await createChat({ uid, message: msg || '' });
-      redirect(`/dashboard/chat/${chat.jobId}`);
+      const chatData = await chat.create({ uid, message: msg });
+      redirect(`/dashboard/chat/${chatData.jobId}`);
     }
   });
 }

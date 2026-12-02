@@ -96,3 +96,32 @@ export function getTimeDifference(date: string): string {
 
   return 'Just now';
 }
+
+export const formatCreatedAt = (dateString: string) => {
+  const date = new Date(dateString);
+  const now = new Date();
+
+  const isToday = date.toDateString() === now.toDateString();
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+
+  const isYesterday = date.toDateString() === yesterday.toDateString();
+
+  const dateLabel = isToday
+    ? 'today'
+    : isYesterday
+      ? 'yesterday'
+      : date.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        });
+
+  const timeLabel = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+  return `Created on ${dateLabel} at ${timeLabel}`;
+};

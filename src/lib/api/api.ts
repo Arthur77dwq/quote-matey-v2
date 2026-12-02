@@ -1,31 +1,41 @@
-export async function Api(input: RequestInfo, init?: RequestInit) {
-  const normalizedHeaders =
-    init?.headers instanceof Headers
-      ? Object.fromEntries(init.headers.entries())
-      : Array.isArray(init?.headers)
-        ? Object.fromEntries(init.headers)
-        : init?.headers || {};
+import { ApiError } from './error';
 
+export async function Api(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
   const res = await fetch(input, {
     ...init,
     credentials: 'include',
     method: init?.method || 'GET',
     headers: {
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...normalizedHeaders,
+      ...Object.fromEntries(new Headers(init?.headers).entries()),
     },
   });
 
   if (!res.ok) {
-    const errorText = await res.text();
+    const contentType = res.headers.get('content-type');
 
-    throw new Error(errorText || `API request failed (${res.status})`);
+    let data: unknown;
+
+    try {
+      data = contentType?.includes('application/json')
+        ? await res.json()
+        : await res.text();
+    } catch {
+      data = null;
+    }
+
+    const message =
+      typeof data === 'object' && data !== null && 'message' in data
+        ? String(data.message)
+        : typeof data === 'string' && data
+          ? data
+          : `API request failed (${res.status})`;
+
+    throw new ApiError(message, res.status, data);
   }
 
-  if (!res.body) {
-    throw new Error('No response body');
-  }
-
-  if (res.status === 200) return res;
-  return { status: res.status, body: res.body } as Response;
+  return res;
 }

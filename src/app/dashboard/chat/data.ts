@@ -37,4 +37,35 @@ export const DATA = {
   jobDetails: {
     jobId: null,
   },
+  sidebar: {
+    navigation: {
+      link: [
+        {
+          id: '0',
+          active: true,
+          name: 'Quote Preview',
+          value: 'quote_preview',
+          linkTo: 'QuotePreview',
+        },
+        {
+          id: '1',
+          active: true,
+          name: 'Activity',
+          value: 'activity',
+          linkTo: 'ActivityView',
+        },
+      ],
+    },
+    actions: [
+      {
+        id: '0',
+        active: true,
+        type: 'button',
+        name: 'Regenerate',
+        icon: 'RefreshCw',
+        value: 'regenerate',
+        action: 'RegenerateAction',
+      },
+    ],
+  },
 };

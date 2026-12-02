@@ -19,10 +19,18 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
 
+import { markdownComponents } from '@/components/dashboard/mdComponents';
 import { usePage } from '@/context/PageContext';
 import { cn } from '@/lib/utils';
+import {
+  copySelectedQuote,
+  exportSelectedQuote,
+  markSelectedQuoteAsSent,
+} from '@/lib/utils/quote';
 
 import {
   HEADER,
@@ -635,7 +643,7 @@ function PricingEditor({
   );
 }
 
-function QuoteActions({
+export function QuoteActions({
   onCopy,
   onExport,
   onMarkSent,
@@ -689,7 +697,7 @@ function QuoteActions({
   );
 }
 
-function QuoteHealth() {
+export function QuoteHealth() {
   const items = [
     'Scope defined',
     'Labour estimated',
@@ -724,7 +732,7 @@ function QuoteHealth() {
   );
 }
 
-function JobDetails({ quote }: { quote: QuoteRecord }) {
+export function JobDetails({ quote }: { quote: QuoteRecord }) {
   const images = [
     '/images/LandingPageImages/mKkLAF31DUtBRHKXlDoILV9RDc.jpg',
     '/images/LandingPageImages/lSZuKptayJeB4Xcw10qjE7IisQw.png',
@@ -774,6 +782,267 @@ function JobDetails({ quote }: { quote: QuoteRecord }) {
   );
 }
 
+export function PreDefineStructureQuotePreview({
+  editingSection,
+  toggleSection,
+  closeEditor,
+  saveSection,
+  sections,
+}: {
+  editingSection: number | null;
+  toggleSection: (section: number) => void;
+  closeEditor: () => void;
+  saveSection: (patch: Partial<QuoteSections>, message: string) => void;
+  sections: QuoteSections;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#E8EAED] bg-white">
+      <div className="border-b border-[#E8EAED] p-3">
+        <DetailHeading
+          number={1}
+          editing={editingSection === 1}
+          onEdit={() => toggleSection(1)}
+        >
+          Job Scope
+        </DetailHeading>
+        {editingSection === 1 ? (
+          <TextSectionEditor
+            label="Job scope"
+            value={sections.jobScope}
+            onCancel={closeEditor}
+            onSave={(jobScope) =>
+              saveSection({ jobScope }, 'Job scope updated.')
+            }
+          />
+        ) : (
+          <p className="mt-2 text-overline leading-[1.45] text-[#4E5661]">
+            {sections.jobScope}
+          </p>
+        )}
+      </div>
+
+      <div className="border-b border-[#E8EAED] p-3">
+        <DetailHeading
+          number={2}
+          editing={editingSection === 2}
+          onEdit={() => toggleSection(2)}
+        >
+          Labour Estimate
+        </DetailHeading>
+        {editingSection === 2 ? (
+          <LabourEditor
+            rate={sections.labourRate}
+            hours={sections.labourHours}
+            cost={sections.labourCost}
+            onCancel={closeEditor}
+            onSave={({ rate, hours, cost }) =>
+              saveSection(
+                {
+                  labourRate: rate,
+                  labourHours: hours,
+                  labourCost: cost,
+                },
+                'Labour estimate updated.',
+              )
+            }
+          />
+        ) : (
+          <div className="mt-2 flex items-center justify-between text-overline">
+            <span>{sections.labourRate}</span>
+            <span className="text-right">
+              <strong className="block text-[#2FAE54]">
+                {sections.labourHours}
+              </strong>
+              <span className="mt-1 block font-semibold">
+                {sections.labourCost}
+              </span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="border-b border-[#E8EAED] p-3">
+        <DetailHeading
+          number={3}
+          editing={editingSection === 3}
+          onEdit={() => toggleSection(3)}
+        >
+          Materials
+        </DetailHeading>
+        {editingSection === 3 ? (
+          <MaterialsEditor
+            materials={sections.materials}
+            total={sections.materialsTotal}
+            onCancel={closeEditor}
+            onSave={(materials, materialsTotal) =>
+              saveSection({ materials, materialsTotal }, 'Materials updated.')
+            }
+          />
+        ) : (
+          <>
+            <div className="mt-2 space-y-2">
+              {sections.materials.map((material) => (
+                <div
+                  key={material.id}
+                  className="flex items-center justify-between text-overline"
+                >
+                  <span className="flex items-center gap-2 text-[#4E5661]">
+                    <span className="grid size-3 grid-cols-2 gap-px">
+                      <i className="rounded-[1px] bg-[#8A929D]" />
+                      <i className="rounded-[1px] bg-[#8A929D]" />
+                      <i className="rounded-[1px] bg-[#8A929D]" />
+                      <i className="rounded-[1px] bg-[#8A929D]" />
+                    </span>
+                    {material.name}
+                  </span>
+                  <strong>{material.price}</strong>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-[#EEF0F2] pt-3 text-overline font-semibold">
+              <span>Total Materials</span>
+              <span className="text-[#2FAE54]">{sections.materialsTotal}</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="border-b border-[#E8EAED] p-3">
+        <DetailHeading
+          number={4}
+          editing={editingSection === 4}
+          onEdit={() => toggleSection(4)}
+        >
+          Pricing Summary
+        </DetailHeading>
+        {editingSection === 4 ? (
+          <PricingEditor
+            rows={sections.pricingRows}
+            total={sections.pricingTotal}
+            onCancel={closeEditor}
+            onSave={(pricingRows, pricingTotal) =>
+              saveSection(
+                { pricingRows, pricingTotal },
+                'Pricing summary updated.',
+              )
+            }
+          />
+        ) : (
+          <div className="mt-2 space-y-1.5 text-overline">
+            {sections.pricingRows.map((row) => (
+              <div key={row.label} className="flex justify-between">
+                <span>{row.label}</span>
+                <strong>{row.value}</strong>
+              </div>
+            ))}
+            <div className="flex justify-between pt-1 font-semibold text-[#2FAE54]">
+              <span>Total (inc. GST)</span>
+              <span>{sections.pricingTotal}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="p-3">
+        <DetailHeading
+          number={5}
+          editing={editingSection === 5}
+          onEdit={() => toggleSection(5)}
+        >
+          Customer Message
+        </DetailHeading>
+        {editingSection === 5 ? (
+          <TextSectionEditor
+            label="Customer message"
+            value={sections.customerMessage}
+            onCancel={closeEditor}
+            onSave={(customerMessage) =>
+              saveSection({ customerMessage }, 'Customer message updated.')
+            }
+          />
+        ) : (
+          <p className="mt-2 whitespace-pre-line text-overline leading-[1.55] text-[#4E5661]">
+            {sections.customerMessage}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function QuotePreview({
+  editingSection,
+  toggleSection,
+  closeEditor,
+  saveSection,
+  sections,
+  job,
+}: {
+  editingSection?: number | null;
+  toggleSection?: (section: number) => void;
+  closeEditor?: () => void;
+  saveSection?: (patch: Partial<QuoteSections>, message: string) => void;
+  sections?: QuoteSections;
+  job?: JOBDETAILS;
+}) {
+  if (sections === undefined && job) {
+    return (
+      <div className="flex h-full min-h-0 w-full flex-1 flex-col gap-3 overflow-y-scroll rounded-xl border border-[#E8EAED] bg-white p-3">
+        <div className="h-fit flex flex-col gap-1 rounded-xl border border-[#E8EAED] bg-white p-3">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={markdownComponents}
+          >
+            {job.quote.content}
+          </ReactMarkdown>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    editingSection === null &&
+    toggleSection &&
+    closeEditor &&
+    saveSection &&
+    sections && (
+      <PreDefineStructureQuotePreview
+        {...{
+          editingSection,
+          toggleSection,
+          closeEditor,
+          saveSection,
+          sections,
+        }}
+      />
+    )
+  );
+}
+
+export function ActionAndStatsSidebar({
+  onCopy,
+  onExport,
+  onMarkSent,
+  quote,
+  jobDetails = false,
+  className,
+}: {
+  onCopy: () => void;
+  onExport: () => void;
+  onMarkSent: () => void;
+  quote?: QuoteRecord;
+  jobDetails: boolean;
+  className?: string;
+}) {
+  return (
+    <aside className={cn('space-y-3', className)}>
+      <QuoteActions {...{ onCopy, onExport, onMarkSent }} />
+      <QuoteHealth />
+      {jobDetails && quote && <JobDetails quote={quote} />}
+    </aside>
+  );
+}
+
 function QuoteDetails({
   quote,
   onBack,
@@ -811,6 +1080,10 @@ function QuoteDetails({
     setEditingSection(null);
     toast.success(message);
   };
+
+  useEffect(() => {
+    // quoteService.getQuote(quote.id).then(() => {});
+  }, [quote.id]);
 
   useEffect(() => {
     const closeTopMenu = (event: MouseEvent) => {
@@ -967,191 +1240,20 @@ function QuoteDetails({
 
         {activeDetailTab === 'Summary' ? (
           <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_10.5rem] xl:grid-cols-[minmax(0,1fr)_11.5rem] gap-3 p-2.5 sm:p-3">
-            <div className="overflow-hidden rounded-xl border border-[#E8EAED] bg-white">
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={1}
-                  editing={editingSection === 1}
-                  onEdit={() => toggleSection(1)}
-                >
-                  Job Scope
-                </DetailHeading>
-                {editingSection === 1 ? (
-                  <TextSectionEditor
-                    label="Job scope"
-                    value={sections.jobScope}
-                    onCancel={closeEditor}
-                    onSave={(jobScope) =>
-                      saveSection({ jobScope }, 'Job scope updated.')
-                    }
-                  />
-                ) : (
-                  <p className="mt-2 text-overline leading-[1.45] text-[#4E5661]">
-                    {sections.jobScope}
-                  </p>
-                )}
-              </div>
+            <QuotePreview
+              {...{
+                editingSection,
+                toggleSection,
+                closeEditor,
+                saveSection,
+                sections,
+              }}
+            />
 
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={2}
-                  editing={editingSection === 2}
-                  onEdit={() => toggleSection(2)}
-                >
-                  Labour Estimate
-                </DetailHeading>
-                {editingSection === 2 ? (
-                  <LabourEditor
-                    rate={sections.labourRate}
-                    hours={sections.labourHours}
-                    cost={sections.labourCost}
-                    onCancel={closeEditor}
-                    onSave={({ rate, hours, cost }) =>
-                      saveSection(
-                        {
-                          labourRate: rate,
-                          labourHours: hours,
-                          labourCost: cost,
-                        },
-                        'Labour estimate updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <div className="mt-2 flex items-center justify-between text-overline">
-                    <span>{sections.labourRate}</span>
-                    <span className="text-right">
-                      <strong className="block text-[#2FAE54]">
-                        {sections.labourHours}
-                      </strong>
-                      <span className="mt-1 block font-semibold">
-                        {sections.labourCost}
-                      </span>
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={3}
-                  editing={editingSection === 3}
-                  onEdit={() => toggleSection(3)}
-                >
-                  Materials
-                </DetailHeading>
-                {editingSection === 3 ? (
-                  <MaterialsEditor
-                    materials={sections.materials}
-                    total={sections.materialsTotal}
-                    onCancel={closeEditor}
-                    onSave={(materials, materialsTotal) =>
-                      saveSection(
-                        { materials, materialsTotal },
-                        'Materials updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <>
-                    <div className="mt-2 space-y-2">
-                      {sections.materials.map((material) => (
-                        <div
-                          key={material.id}
-                          className="flex items-center justify-between text-overline"
-                        >
-                          <span className="flex items-center gap-2 text-[#4E5661]">
-                            <span className="grid size-3 grid-cols-2 gap-px">
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                            </span>
-                            {material.name}
-                          </span>
-                          <strong>{material.price}</strong>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[#EEF0F2] pt-3 text-overline font-semibold">
-                      <span>Total Materials</span>
-                      <span className="text-[#2FAE54]">
-                        {sections.materialsTotal}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={4}
-                  editing={editingSection === 4}
-                  onEdit={() => toggleSection(4)}
-                >
-                  Pricing Summary
-                </DetailHeading>
-                {editingSection === 4 ? (
-                  <PricingEditor
-                    rows={sections.pricingRows}
-                    total={sections.pricingTotal}
-                    onCancel={closeEditor}
-                    onSave={(pricingRows, pricingTotal) =>
-                      saveSection(
-                        { pricingRows, pricingTotal },
-                        'Pricing summary updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <div className="mt-2 space-y-1.5 text-overline">
-                    {sections.pricingRows.map((row) => (
-                      <div key={row.label} className="flex justify-between">
-                        <span>{row.label}</span>
-                        <strong>{row.value}</strong>
-                      </div>
-                    ))}
-                    <div className="flex justify-between pt-1 font-semibold text-[#2FAE54]">
-                      <span>Total (inc. GST)</span>
-                      <span>{sections.pricingTotal}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-3">
-                <DetailHeading
-                  number={5}
-                  editing={editingSection === 5}
-                  onEdit={() => toggleSection(5)}
-                >
-                  Customer Message
-                </DetailHeading>
-                {editingSection === 5 ? (
-                  <TextSectionEditor
-                    label="Customer message"
-                    value={sections.customerMessage}
-                    onCancel={closeEditor}
-                    onSave={(customerMessage) =>
-                      saveSection(
-                        { customerMessage },
-                        'Customer message updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <p className="mt-2 whitespace-pre-line text-overline leading-[1.55] text-[#4E5661]">
-                    {sections.customerMessage}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <aside className="space-y-3">
-              <QuoteActions {...{ onCopy, onExport, onMarkSent }} />
-              <QuoteHealth />
-              <JobDetails quote={quote} />
-            </aside>
+            <ActionAndStatsSidebar
+              {...{ onCopy, onExport, onMarkSent, quote }}
+              jobDetails
+            />
           </div>
         ) : (
           <div className="flex min-h-60 items-center justify-center p-6">
@@ -1271,20 +1373,6 @@ export default function QuotesPage() {
     }));
   };
 
-  const markSelectedQuoteAsSent = () => {
-    if (!selectedQuote || selectedQuote.status === 'Sent') {
-      toast.info('This quote is already marked as sent.');
-      return;
-    }
-
-    setQuotes((current) =>
-      current.map((quote) =>
-        quote.id === selectedQuote.id ? { ...quote, status: 'Sent' } : quote,
-      ),
-    );
-    toast.success('Quote marked as sent.');
-  };
-
   const markQuoteAsSent = (id: string) => {
     const quote = quotes.find((item) => item.id === id);
     if (!quote || quote.status === 'Sent') {
@@ -1344,24 +1432,6 @@ export default function QuotesPage() {
     setSortOrder('Date: Newest');
     setActiveTab('All Quotes');
     setPage(1);
-  };
-
-  const copySelectedQuote = async () => {
-    if (!selectedQuote) return;
-
-    const summary = `${selectedQuote.title} (${selectedQuote.jobId}) — ${selectedQuote.price}`;
-    try {
-      await navigator.clipboard.writeText(summary);
-      toast.success('Quote summary copied.');
-    } catch {
-      toast.info('Copy is only available in a secure browser context.');
-    }
-  };
-
-  const exportSelectedQuote = () => {
-    toast.info(
-      'PDF export will be connected when quotes are stored in the backend.',
-    );
   };
 
   return (
@@ -1585,10 +1655,12 @@ export default function QuotesPage() {
           key={selectedQuote.id}
           quote={selectedQuote}
           onBack={() => setDetailOpen(false)}
-          onCopy={copySelectedQuote}
+          onCopy={() => copySelectedQuote({ selectedQuote })}
           onDuplicate={duplicateSelectedQuote}
           onExport={exportSelectedQuote}
-          onMarkSent={markSelectedQuoteAsSent}
+          onMarkSent={() =>
+            markSelectedQuoteAsSent({ selectedQuote, setQuotes })
+          }
           onUpdateName={updateSelectedQuoteName}
           sections={selectedSections}
           onUpdateSections={updateSelectedSections}

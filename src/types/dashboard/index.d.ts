@@ -63,6 +63,33 @@ export type HeaderType = {
   };
 };
 
+export type JOBMEDIA = {
+  id: string;
+  url: string;
+  name: string;
+  type: string;
+};
+
+export type JOBIMAGE = JOBMEDIA & {
+  type: `image/${string}`;
+};
+
+export type JOBVIDEO = JOBMEDIA & {
+  type: `video/${string}`;
+  thumbnailUrl?: string;
+};
+
+export type JOBAUDIO = JOBMEDIA & {
+  type: `audio/${string}`;
+};
+
+export type QuoteType = {
+  quoteId: string | null;
+  version: string | null;
+  status: 'DRAFT' | 'SENT' | 'APPROVED' | 'ACCEPTED';
+  content: string;
+};
+
 export type JOBDETAILS = {
   jobId: string | null;
   title: string;
@@ -72,7 +99,14 @@ export type JOBDETAILS = {
   analysisNote: string;
   technicalDetails: { title: string; details: string }[];
   scope: string;
-  status?: 'Draft' | 'Sent' | 'Approved' | 'Accepted';
+  status?: 'DRAFT' | 'SENT' | 'APPROVED' | 'ACCEPTED';
+
+  media: {
+    images: JOBIMAGE[];
+    videos: JOBVIDEO[];
+    audio: JOBAUDIO[];
+  };
+  quote: QuoteType;
 };
 
 export type DashboardData = {
@@ -138,4 +172,9 @@ export type PageContextType = {
 export type JobContextType = {
   job: JOBDETAILS;
   setJobDetails: Dispatch<SetStateAction<JOBDETAILS | null>>;
+};
+
+export type TabContextType = {
+  tab: { current: string };
+  setTab: Dispatch<SetStateAction<JOBDETAILS | null>>;
 };

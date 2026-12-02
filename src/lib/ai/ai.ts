@@ -9,7 +9,7 @@ import type {
 
 import { Message, TextPart } from '@/types/chat';
 
-import { serverLogger } from '../logger';
+import { logger } from '../logger';
 import { cleanOutput } from '../utils';
 
 export class ValueNotFound extends Error {
@@ -27,12 +27,12 @@ export class OpenAIGenAI {
     const baseURL = process.env.OPENAI_BASE_URL?.trim();
 
     if (!apiKey || apiKey === 'false' || apiKey === 'undefined') {
-      serverLogger.error('API key is not set in environment variables.');
+      logger.error('API key is not set in environment variables.');
       throw new ValueNotFound('API key is not set in environment variables.');
     }
 
     if (!baseURL || baseURL === 'false' || baseURL === 'undefined') {
-      serverLogger.error('base URL is not set in environment variables.');
+      logger.error('base URL is not set in environment variables.');
       throw new ValueNotFound('base URL is not set in environment variables.');
     }
 
@@ -116,7 +116,7 @@ export class GoogleAI {
     const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
 
     if (!apiKey || apiKey === 'false' || apiKey === 'undefined') {
-      serverLogger.error('Gemini API key is not set in environment variables.');
+      logger.error('Gemini API key is not set in environment variables.');
       throw new ValueNotFound(
         'Gemini API key is not set in environment variables.',
       );
