@@ -329,7 +329,8 @@ export function ChatNavbar() {
   const pathname = usePathname();
   const isQuotesPage = pathname === '/dashboard/quotes';
   const isPlanPage = pathname === '/dashboard/plan';
-  const hasPageHeader = isQuotesPage || isPlanPage;
+  const isAnalyticsPage = pathname === '/dashboard/analytics';
+  const hasPageHeader = isQuotesPage || isPlanPage || isAnalyticsPage;
 
   return (
     <header
@@ -362,6 +363,18 @@ export function ChatNavbar() {
         </div>
       )}
 
+      {isAnalyticsPage && (
+        <div className="min-w-fit flex items-center gap-2">
+          <Icon
+            name="ChartNoAxesColumn"
+            className="size-4 sm:size-4.5 text-[#4E5661]"
+          />
+          <h1 className="text-sm sm:text-[0.9375rem] font-semibold text-[#20242A]">
+            Analytics Overview
+          </h1>
+        </div>
+      )}
+
       <div className="ml-auto flex items-center gap-2.5 sm:gap-5">
         {/* Dashboard Global search */}
         <DashboardGlobalSearch
@@ -369,7 +382,7 @@ export function ChatNavbar() {
           placeholder={
             isQuotesPage
               ? 'Search quotes, jobs, customers...'
-              : isPlanPage
+              : isPlanPage || isAnalyticsPage
                 ? 'Search quotes, jobs, templates...'
                 : undefined
           }
@@ -384,7 +397,7 @@ export function ChatNavbar() {
             />
           </span>
           <span className="w-full h-full flex items-center justify-center text-[0.6875rem] sm:text-xs font-bold">
-            {isQuotesPage || isPlanPage ? '568 pts' : '900 pts'}
+            {hasPageHeader ? '568 pts' : '900 pts'}
           </span>
         </span>
 
