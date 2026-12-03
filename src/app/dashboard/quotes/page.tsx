@@ -18,12 +18,28 @@ import {
   X,
 } from 'lucide-react';
 import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
 
-import { markdownComponents } from '@/components/dashboard/mdComponents';
+import { getMarkdownComponents } from '@/components/dashboard/mdComponents';
+import { Status } from '@/components/dashboard/statusLable';
+import { Icon } from '@/components/icon';
+import { Button } from '@/components/ui/button';
+import { SelectInput } from '@/components/ui/select';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { usePage } from '@/context/PageContext';
 import { cn } from '@/lib/utils';
 import {
@@ -31,6 +47,8 @@ import {
   exportSelectedQuote,
   markSelectedQuoteAsSent,
 } from '@/lib/utils/quote';
+import { JOBDETAILS } from '@/types/dashboard';
+import { MarkdownTemplate } from '@/types/dashboard/template';
 
 import {
   HEADER,
@@ -661,21 +679,21 @@ export function QuoteActions({
         <button
           type="button"
           onClick={onExport}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md bg-[#FF4F12] text-overline font-semibold text-white transition hover:bg-[#e0450f]"
+          className="cursor-pointer flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md bg-[#FF4F12] text-overline font-semibold text-white transition hover:bg-[#e0450f]"
         >
           <FileDown className="size-3.5" /> Export PDF
         </button>
         <button
           type="button"
           onClick={onCopy}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
+          className="cursor-pointer flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Copy className="size-3.5" /> Copy Quote
         </button>
         <button
           type="button"
           onClick={onMarkSent}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
+          className="cursor-pointer flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Send className="size-3.5" /> Mark as Sent
         </button>
@@ -683,7 +701,7 @@ export function QuoteActions({
           type="button"
           onClick={() => setMoreOpen((current) => !current)}
           aria-expanded={moreOpen}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
+          className="cursor-pointer flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Ellipsis className="size-3.5" /> More Actions
         </button>
@@ -971,13 +989,17 @@ export function PreDefineStructureQuotePreview({
 }
 
 export function QuotePreview({
+  ref,
   editingSection,
   toggleSection,
   closeEditor,
   saveSection,
   sections,
   job,
+  style,
 }: {
+  ref: RefObject<HTMLDivElement | null>;
+  style?: MarkdownTemplate;
   editingSection?: number | null;
   toggleSection?: (section: number) => void;
   closeEditor?: () => void;
@@ -985,16 +1007,147 @@ export function QuotePreview({
   sections?: QuoteSections;
   job?: JOBDETAILS;
 }) {
-  if (sections === undefined && job) {
+  const { action, printAble } = usePage();
+  const [editable, setEditable] = useState(false);
+  const [quote, setQuote] = useState(job?.quote || { content: '' });
+  const modes = useMemo(
+    () => [
+      { label: 'Edit', value: 'edit' },
+      { label: 'Preview', value: 'preview' },
+    ],
+    [],
+  );
+  const [mode, setMode] = useState<{ label: string; value: string }>(
+    modes.filter((mode) => mode.value === 'preview')[0],
+  );
+
+  const changeMode = useCallback(async () => {
+    const currentIndex = modes.findIndex((m) => m.value === mode.value);
+    setMode(modes[currentIndex === 0 ? currentIndex + 1 : currentIndex - 1]);
+  }, [modes, mode.value]);
+  const modeChangeHandler = async (mode: string) => {
+    switch (mode) {
+      case 'edit':
+        await changeMode();
+        setEditable(true);
+        break;
+      case 'preview':
+        await changeMode();
+        setEditable(false);
+        break;
+    }
+  };
+
+  const handleSave = ({ prev, value }: { prev: string; value: string }) => {
+    setQuote((oldValue) => ({
+      ...oldValue,
+      content: oldValue?.content.replace(prev, value),
+    }));
+  };
+
+  useEffect(() => {
+    const handleKeyDown = async (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'e') {
+        event.preventDefault();
+        if (mode) {
+          await changeMode();
+          setEditable((prev) => !prev);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mode, modes, changeMode]);
+
+  if (sections === undefined && job && style) {
     return (
-      <div className="flex h-full min-h-0 w-full flex-1 flex-col gap-3 overflow-y-scroll rounded-xl border border-[#E8EAED] bg-white p-3">
+      <div className="flex h-full pb-25 min-h-0 w-full flex-1 flex-col gap-3 scrollbar-thumb-neutral-200/10 scroll-smooth scrollbar-none overflow-y-scroll rounded-xl border border-[#E8EAED] bg-white p-3">
         <div className="h-fit flex flex-col gap-1 rounded-xl border border-[#E8EAED] bg-white p-3">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={markdownComponents}
-          >
-            {job.quote.content}
-          </ReactMarkdown>
+          <div className="flex flex-row-reverse justify-between">
+            <div className="flex flex-col items-end">
+              <SelectInput
+                className="w-fit border-none shadow-none text-[0.625rem]"
+                onChange={modeChangeHandler}
+                items={modes}
+                value={mode}
+                defaultValue="preview"
+              />
+              {job.quote.status && <Status {...{ status: job.quote.status }} />}
+            </div>
+            <div className="flex items-center gap-0 w-fit lg:hidden">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="w-fit p-px cursor-pointer"
+                    onClick={() =>
+                      action.onExport({
+                        ref: printAble.ref,
+                        title: job.title,
+                      })
+                    }
+                  >
+                    <Icon name="FileDown" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="bg-white shadow">
+                  Export PDF
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="w-fit p-px cursor-pointer"
+                    onClick={() => action.onCopy()}
+                  >
+                    <Icon name="Copy" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="bg-white shadow">
+                  Copy Quote
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="w-fit p-px cursor-pointer"
+                    onClick={() => action.onMarkSent()}
+                  >
+                    <Icon name="Send" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="bg-white shadow">
+                  Mark as Sent
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button className="w-fit p-px cursor-pointer">
+                    <Icon name="Ellipsis" />
+                  </Button>
+                </TooltipTrigger>
+
+                <TooltipContent className="bg-white shadow">
+                  More Actions
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
+          <div ref={ref} className="print-document">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={getMarkdownComponents({
+                editable,
+                onSave: handleSave,
+                style,
+              })}
+            >
+              {quote.content}
+            </ReactMarkdown>
+          </div>
         </div>
       </div>
     );
@@ -1035,7 +1188,7 @@ export function ActionAndStatsSidebar({
   className?: string;
 }) {
   return (
-    <aside className={cn('space-y-3', className)}>
+    <aside className={cn('flex flex-col space-y-3', className)}>
       <QuoteActions {...{ onCopy, onExport, onMarkSent }} />
       <QuoteHealth />
       {jobDetails && quote && <JobDetails quote={quote} />}
@@ -1064,6 +1217,7 @@ function QuoteDetails({
   sections: QuoteSections;
   onUpdateSections: (patch: Partial<QuoteSections>) => void;
 }) {
+  const ref = useRef(null);
   const [isEditingName, setIsEditingName] = useState(false);
   const [name, setName] = useState(quote.title);
   const [activeDetailTab, setActiveDetailTab] = useState('Summary');
@@ -1241,6 +1395,7 @@ function QuoteDetails({
         {activeDetailTab === 'Summary' ? (
           <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_10.5rem] xl:grid-cols-[minmax(0,1fr)_11.5rem] gap-3 p-2.5 sm:p-3">
             <QuotePreview
+              ref={ref}
               {...{
                 editingSection,
                 toggleSection,

@@ -40,7 +40,11 @@ import { chatService } from '@/services/client/chat.service';
 import { jobService } from '@/services/client/job.service';
 import { quoteService } from '@/services/client/quote.service';
 import type { Job, Message } from '@/types/chat';
-import { JOBDETAILS } from '@/types/dashboard';
+import {
+  JOBDETAILS,
+  QuoteActivityItem,
+  QuoteActivityType,
+} from '@/types/dashboard/index';
 import { IconKeys, PreviewFile } from '@/types/global';
 
 import { Icon } from '../icon';
@@ -54,6 +58,7 @@ import { MessageComponent } from './message';
 import { NoHistory } from './noHistory';
 import { RecentChats } from './recentChat';
 import { ComponentRender } from './renderer';
+import { Status } from './statusLable';
 import { TabNavigation } from './tabNavigation';
 
 export function ChatHeader({ className }: { className?: string }) {
@@ -79,14 +84,7 @@ export function ChatHeader({ className }: { className?: string }) {
             </Badge>
           )}
         </span>
-        {job.status === 'DRAFT' && (
-          <Badge
-            variant="secondary"
-            className="rounded-full bg-[#62AC6F]/10 shadow-xs font-semibold text-[#62AC6F] text-xs"
-          >
-            {job.status}
-          </Badge>
-        )}
+        {job.status && <Status {...{ status: job.status }} />}
         <Separator
           orientation="vertical"
           className="bg-neutral-500/20 h-2/3!"
@@ -718,18 +716,121 @@ export function ChatUI({ data }: { data: typeof DATA }) {
   );
 }
 
-export function ActivityView() {
-  return <h1>Activity View</h1>;
+function formatActivityDate(date: Date | string) {
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(date));
+}
+
+export const activityConfig: Record<
+  QuoteActivityType,
+  { icon: keyof typeof Icons | IconKeys; color: string }
+> = {
+  CREATED: {
+    icon: 'FilePlus',
+    color: 'text-blue-600 bg-blue-100',
+  },
+  UPDATED: {
+    icon: 'Pencil',
+    color: 'text-amber-600 bg-amber-100',
+  },
+  SENT: {
+    icon: 'Send',
+    color: 'text-indigo-600 bg-indigo-100',
+  },
+  VIEWED: {
+    icon: 'Eye',
+    color: 'text-gray-600 bg-gray-100',
+  },
+  APPROVED: {
+    icon: 'CheckCircle2',
+    color: 'text-green-600 bg-green-100',
+  },
+  REJECTED: {
+    icon: 'XCircle',
+    color: 'text-red-600 bg-red-100',
+  },
+  COMMENTED: {
+    icon: 'MessageSquare',
+    color: 'text-purple-600 bg-purple-100',
+  },
+};
+
+export function ActivityView({
+  activities,
+}: {
+  activities: QuoteActivityItem[];
+}) {
+  return (
+    <div className="flex flex-col w-full rounded-xl border border-[#E8EAED] bg-white p-3">
+      {activities.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 py-8 text-center">
+          <Icon name="History" className="size-8 text-muted-foreground" />
+          <p className="text-sm font-medium">No activity yet</p>
+          <p className="text-xs text-muted-foreground">
+            Quote changes and actions will appear here.
+          </p>
+        </div>
+      ) : (
+        <div className="relative space-y-6">
+          {activities.map((activity, index) => {
+            const config = activityConfig[activity.type];
+
+            return (
+              <div
+                key={activity.id}
+                className="relative flex gap-3 rounded-xl shadow p-2 border border-[#E8EAED]"
+              >
+                {index !== activities.length - 1 && (
+                  <div className="absolute left-4 top-9 h-[calc(100%+1.5rem)] w-px bg-border" />
+                )}
+
+                <div
+                  className={`relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full ${config.color}`}
+                >
+                  <Icon name={config.icon} className="size-4" />
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-medium">{activity.title}</p>
+
+                  {activity.description && (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {activity.description}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                    <span>{activity.actor}</span>
+                    <span>·</span>
+                    <time dateTime={new Date(activity.createdAt).toISOString()}>
+                      {formatActivityDate(activity.createdAt)}
+                    </time>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function PreviewSidebar({ data }: { data: typeof DATA.sidebar }) {
   const { tab, setTab } = useTab();
   const { job } = useJob();
+  const { action, printAble } = usePage();
+
   return (
     <>
       <CustomSideBarTrigger />
-      <Sidebar side="right" className="border-none pt-31">
-        <section className="flex flex-1 min-h-0 min-w-0 w-full flex-col overflow-hidden">
+      <Sidebar side="right" className="border-none pt-2 lg:pt-31 ">
+        <section className="bg-white flex flex-1 min-h-0 min-w-0 w-full flex-col overflow-hidden">
           <Tabs
             defaultValue={data.navigation.link[0]?.value || 'quote_preview'}
             value={tab.current}
@@ -767,22 +868,26 @@ export function PreviewSidebar({ data }: { data: typeof DATA.sidebar }) {
                 ))}
             </SidebarHeader>
             <SidebarContent>
-              <div className="flex flex-1 min-h-0 min-w-0 w-full mt-0 overflow-hidden">
+              <div className="flex flex-1 px-2 pb-5 gap-2 flex-col md:flex-row min-h-0 min-w-0 w-full mt-0 overflow-hidden">
                 {data.navigation.link.map((each) => (
                   <TabsContent
                     key={each.id}
                     value={each.value}
-                    className="flex flex-1 min-h-0 min-w-0 w-7/10 mt-0 overflow-hidden"
+                    className="flex flex-1 min-h-0 min-w-0 w-full md:w-7/10 mt-0 overflow-hidden"
                   >
                     <ComponentRender name={each.linkTo} />
                   </TabsContent>
                 ))}
                 <ActionAndStatsSidebar
-                  className="w-3/10"
+                  className="hidden lg:flex w-3/10"
                   {...{
-                    onCopy: () => {},
-                    onExport: () => {},
-                    onMarkSent: () => {},
+                    onCopy: () => action.onCopy(),
+                    onExport: () =>
+                      action.onExport({
+                        ref: printAble.ref,
+                        title: job.title,
+                      }),
+                    onMarkSent: () => action.onMarkSent(),
                     jobDetails: false,
                   }}
                 />

@@ -1,59 +1,94 @@
-import { type Components } from 'react-markdown';
+import type { FocusEvent } from 'react';
+import type { Components } from 'react-markdown';
 
-export const markdownComponents: Components = {
+import { MarkdownTemplate } from '@/types/dashboard/template';
+
+type Props = {
+  editable: boolean;
+  onSave: ({ prev, value }: { prev: string; value: string }) => void;
+};
+const editAble = ({ editable, onSave }: Props) => {
+  if (!editable) return {};
+
+  return {
+    contentEditable: true,
+    suppressContentEditableWarning: true,
+    onFocus: (event: FocusEvent<HTMLElement>) => {
+      event.currentTarget.dataset.previousValue =
+        event.currentTarget.textContent ?? '';
+    },
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      const prev = event.currentTarget.dataset.previousValue ?? '';
+
+      const value = event.currentTarget.textContent ?? '';
+
+      if (prev !== value) {
+        onSave({
+          prev,
+          value,
+        });
+      }
+    },
+  };
+};
+
+export const getMarkdownComponents = ({
+  editable,
+  onSave,
+  style,
+}: Props & { style: MarkdownTemplate }): Components => ({
   h1: ({ children }) => (
-    <h1 className="text-lg font-bold text-neutral-900">{children}</h1>
+    <h1 {...editAble({ editable, onSave })} className={style.h1}>
+      {children}
+    </h1>
   ),
-
   h2: ({ children }) => (
-    <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-neutral-800">
+    <h2 {...editAble({ editable, onSave })} className={style.h2}>
       {children}
     </h2>
   ),
 
   p: ({ children }) => (
-    <p className="text-xs leading-relaxed text-neutral-600">{children}</p>
+    <p {...editAble({ editable, onSave })} className={style.p}>
+      {children}
+    </p>
   ),
 
-  hr: () => <hr className="my-4 border-neutral-200" />,
+  hr: () => <hr className={style.hr} />,
 
   table: ({ children }) => (
     <div className="my-2 w-full overflow-x-auto">
-      <table className="w-full border-collapse text-xs">{children}</table>
+      <table className={style.table}>{children}</table>
     </div>
   ),
 
-  thead: ({ children }) => (
-    <thead className="border-b border-neutral-200">{children}</thead>
-  ),
+  thead: ({ children }) => <thead className={style.thead}>{children}</thead>,
 
-  tbody: ({ children }) => (
-    <tbody className="divide-y divide-neutral-100">{children}</tbody>
-  ),
+  tbody: ({ children }) => <tbody className={style.tbody}>{children}</tbody>,
 
-  tr: ({ children }) => <tr>{children}</tr>,
+  tr: ({ children }) => <tr className={style.tr}>{children}</tr>,
 
   th: ({ children }) => (
-    <th className="px-2 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-neutral-500 first:pl-0 last:text-right last:pr-0">
+    <th {...editAble({ editable, onSave })} className={style.th}>
       {children}
     </th>
   ),
 
   td: ({ children }) => (
-    <td className="px-2 py-2 text-neutral-700 first:pl-0 last:text-right last:pr-0">
+    <td {...editAble({ editable, onSave })} className={style.td}>
       {children}
     </td>
   ),
 
   strong: ({ children }) => (
-    <strong className="font-bold text-neutral-900">{children}</strong>
+    <strong className={style.strong}>{children}</strong>
   ),
 
-  ul: ({ children }) => (
-    <ul className="my-2 list-disc space-y-1 pl-4 text-xs text-neutral-600">
+  ul: ({ children }) => <ul className={style.ul}>{children}</ul>,
+
+  li: ({ children }) => (
+    <li className={style.li} {...editAble({ editable, onSave })}>
       {children}
-    </ul>
+    </li>
   ),
-
-  li: ({ children }) => <li>{children}</li>,
-};
+});

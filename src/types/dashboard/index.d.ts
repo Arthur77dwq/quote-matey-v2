@@ -165,7 +165,21 @@ export type SearchData = {
   };
 };
 
+export type PrintOptions = {
+  ref: RefObject<HTMLElement | null>;
+  title: string;
+};
+
 export type PageContextType = {
+  action: {
+    onExport: ({ ref, title }: PrintOptions) => void;
+    onCopy: () => void;
+    onMarkSent: () => void;
+  };
+  printAble: {
+    ref: RefObject<HTMLDivElement | null>;
+  };
+  setPrintAble: SetStateAction;
   pageInfo: HeaderType | null;
   setPageInfo: Dispatch<SetStateAction<HeaderType | null>>;
 };
@@ -178,3 +192,21 @@ export type TabContextType = {
   tab: { current: string };
   setTab: Dispatch<SetStateAction<JOBDETAILS | null>>;
 };
+
+export type QuoteActivityType =
+  | 'CREATED'
+  | 'UPDATED'
+  | 'SENT'
+  | 'VIEWED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'COMMENTED';
+
+export interface QuoteActivityItem {
+  id: string;
+  type: QuoteActivityType;
+  title: string;
+  description?: string;
+  actor: string;
+  createdAt: Date | string;
+}

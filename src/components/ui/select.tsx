@@ -171,10 +171,60 @@ function SelectScrollDownButton({
   );
 }
 
+function SelectInput({
+  value,
+  items,
+  label,
+  className,
+  defaultValue,
+  onChange,
+}: {
+  value: { label: string; value: string } | null;
+  onChange: (mode: string) => void;
+  items: { label: string; value: string | null }[];
+  defaultValue?: string;
+  className?: string;
+  label?: string;
+}) {
+  return (
+    <Select
+      defaultValue={defaultValue}
+      onValueChange={onChange}
+      value={value?.value}
+    >
+      <SelectTrigger
+        className={cn(
+          'w-full max-w-48 border-neutral-200 cursor-pointer',
+          className,
+        )}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="bg-white border-none text-[0.625rem]">
+        <SelectGroup>
+          {label && (
+            <SelectLabel className=" text-[0.625rem]">{label}</SelectLabel>
+          )}
+          {items.map((item) => (
+            <SelectItem
+              className="text-[0.625rem]"
+              key={item.value}
+              value={item.value || ''}
+            >
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
+
 export {
   Select,
   SelectContent,
   SelectGroup,
+  SelectInput,
   SelectItem,
   SelectLabel,
   SelectScrollDownButton,

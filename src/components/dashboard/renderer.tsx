@@ -1,7 +1,12 @@
+import { useEffect, useRef } from 'react';
+
 import { QuotePreview } from '@/app/dashboard/quotes/page';
+import { TEMPLATE } from '@/constant/quote/templates';
 import { useJob } from '@/context/JobContext';
+import { usePage } from '@/context/PageContext';
 import { useTab } from '@/context/TabContext';
 import { Message, Part } from '@/types/chat';
+import { QuoteActivityItem } from '@/types/dashboard/index';
 
 import { Icon } from '../icon';
 import { AttachementView } from './attachmentView';
@@ -12,9 +17,44 @@ export const ComponentRender = ({ name }: { name: string }) => {
   const { job } = useJob();
   const { setTab } = useTab();
 
+  const activities: QuoteActivityItem[] = [
+    {
+      id: '1',
+      type: 'UPDATED',
+      title: 'Quote updated',
+      description: 'Updated the labour estimate and pricing summary.',
+      actor: 'You',
+      createdAt: '2026-12-03T10:30:00',
+    },
+    {
+      id: '2',
+      type: 'SENT',
+      title: 'Quote sent to customer',
+      description: 'Sent via email.',
+      actor: 'You',
+      createdAt: '2026-12-02T15:20:00',
+    },
+    {
+      id: '3',
+      type: 'CREATED',
+      title: 'Quote created',
+      actor: 'You',
+      createdAt: '2026-12-02T12:00:00',
+    },
+  ];
+
   const componentMap = {
-    QuotePreview: () => <QuotePreview {...{ job }} />,
-    ActivityView: () => <ActivityView />,
+    QuotePreview: () => {
+      const quoteRef = useRef<HTMLDivElement>(null);
+      const { setPrintAble } = usePage();
+      useEffect(() => setPrintAble(quoteRef), [quoteRef, setPrintAble]);
+      return (
+        <QuotePreview
+          {...{ job, style: TEMPLATE['professional'], ref: quoteRef }}
+        />
+      );
+    },
+    ActivityView: () => <ActivityView {...{ activities }} />,
     ChatContent: () => <ChatContent />,
     AttachementView: () => <AttachementView job={job} />,
     JobDescription: () => <JobDescription job={job} setTab={setTab} />,
