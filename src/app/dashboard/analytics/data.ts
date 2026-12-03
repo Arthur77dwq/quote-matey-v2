@@ -1,3 +1,11 @@
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  isSameYear,
+  subDays,
+} from 'date-fns';
+
 export type DateRangeKey = '30d' | '7d' | '90d';
 export type Granularity = 'Daily' | 'Weekly' | 'Monthly';
 export type PeriodFilter = 'This Period' | 'Last Period';
@@ -634,6 +642,141 @@ export const TOP_TRADES_BY_PERIOD: Record<PeriodFilter, TradeRankItem[]> = {
     },
   ],
 };
+
+export function formatDateRangeLabel(from: Date, to: Date): string {
+  if (differenceInCalendarDays(to, from) === 0) {
+    return format(from, 'MMM d, yyyy');
+  }
+  if (isSameYear(from, to)) {
+    return `${format(from, 'MMM d')} – ${format(to, 'MMM d, yyyy')}`;
+  }
+  return `${format(from, 'MMM d, yyyy')} – ${format(to, 'MMM d, yyyy')}`;
+}
+
+export function formatShortCompareLabel(from: Date, to: Date): string {
+  if (differenceInCalendarDays(to, from) === 0) {
+    return `vs ${format(from, 'MMM d')}`;
+  }
+  return `vs ${format(from, 'MMM d')} – ${format(to, 'MMM d')}`;
+}
+
+export function getComparisonPeriod(
+  from: Date,
+  to: Date,
+): {
+  prevFrom: Date;
+  prevTo: Date;
+  compareLabel: string;
+  shortCompare: string;
+} {
+  const spanDays = Math.max(1, differenceInCalendarDays(to, from) + 1);
+  const prevTo = subDays(from, 1);
+  const prevFrom = subDays(prevTo, spanDays - 1);
+  return {
+    prevFrom,
+    prevTo,
+    compareLabel: formatDateRangeLabel(prevFrom, prevTo),
+    shortCompare: formatShortCompareLabel(prevFrom, prevTo),
+  };
+}
+
+export function getKpiMetricsForRange(from: Date, to: Date): KpiMetric[] {
+  const days = Math.max(1, differenceInCalendarDays(to, from) + 1);
+  const scale = days / 30;
+  const { shortCompare } = getComparisonPeriod(from, to);
+
+  const totalUsers = Math.max(12, Math.round(1248 * scale));
+  const quotesGenerated = Math.max(28, Math.round(3672 * scale));
+  const quotesExported = Math.max(14, Math.round(1890 * scale));
+  const cancelRate = Math.max(
+    1.8,
+    Math.min(7.5, Number((4.2 + ((days % 7) - 3) * 0.15).toFixed(1))),
+  );
+
+  return buildKpiMetrics(shortCompare, [
+    [totalUsers.toLocaleString(), `${(14.2 + (days % 9) * 0.8).toFixed(1)}%`],
+    [
+      quotesGenerated.toLocaleString(),
+      `${(18.5 + (days % 11) * 0.9).toFixed(1)}%`,
+    ],
+    [
+      quotesExported.toLocaleString(),
+      `${(16.0 + (days % 10) * 0.8).toFixed(1)}%`,
+    ],
+    ['$12,450', `${(22.4 + (days % 8) * 1.4).toFixed(1)}%`],
+    ['342', `${(11.8 + (days % 7) * 0.9).toFixed(1)}%`],
+    [`${cancelRate.toFixed(1)}%`, `${(0.6 + (days % 5) * 0.2).toFixed(1)}pp`],
+  ]);
+}
+
+function buildStepDates(
+  from: Date,
+  to: Date,
+  granularity: Granularity,
+): Date[] {
+  const totalDays = Math.max(1, differenceInCalendarDays(to, from) + 1);
+  const targetPoints =
+    granularity === 'Daily'
+      ? Math.min(14, totalDays)
+      : granularity === 'Weekly'
+        ? Math.max(4, Math.min(8, Math.ceil(totalDays / 7)))
+        : Math.max(4, Math.min(12, Math.ceil(totalDays / 30)));
+
+  if (targetPoints <= 1) return [to];
+
+  const dates: Date[] = [];
+  for (let i = 0; i < targetPoints; i++) {
+    const offset = Math.round((i / (targetPoints - 1)) * (totalDays - 1));
+    dates.push(addDays(from, offset));
+  }
+  return dates;
+}
+
+export function getQuotesTrendForRange(
+  from: Date,
+  to: Date,
+  granularity: Granularity,
+): QuotesTrendPoint[] {
+  const baseSeries = QUOTES_TREND_DATA[granularity];
+  const dates = buildStepDates(from, to, granularity);
+
+  return dates.map((d, idx) => {
+    const base = baseSeries[idx % baseSeries.length];
+    const seed = (d.getDate() * 7 + d.getMonth() * 13) % 19;
+    const jitter = 0.92 + seed * 0.01;
+    const labelFormat = granularity === 'Monthly' ? 'MMM yy' : 'MMM d';
+
+    return {
+      date: format(d, labelFormat),
+      fullDate: format(d, 'MMM d, yyyy'),
+      thisPeriod: Math.round(base.thisPeriod * jitter),
+      previousPeriod: Math.round(base.previousPeriod * jitter),
+    };
+  });
+}
+
+export function getRevenueTrendForRange(
+  from: Date,
+  to: Date,
+  granularity: Granularity,
+): RevenueTrendPoint[] {
+  const baseSeries = REVENUE_TREND_DATA[granularity];
+  const dates = buildStepDates(from, to, granularity);
+
+  return dates.map((d, idx) => {
+    const base = baseSeries[idx % baseSeries.length];
+    const seed = (d.getDate() * 5 + d.getMonth() * 11) % 15;
+    const jitter = 0.95 + seed * 0.008;
+    const labelFormat = granularity === 'Monthly' ? 'MMM yy' : 'MMM d';
+
+    return {
+      date: format(d, labelFormat),
+      fullDate: format(d, 'MMM d, yyyy'),
+      mrr: Math.round(base.mrr * jitter),
+      arr: Math.round(base.arr * jitter),
+    };
+  });
+}
 
 export const RECENT_ACTIVITIES: RecentActivityItem[] = [
   {
