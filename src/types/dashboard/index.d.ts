@@ -1,7 +1,9 @@
+import { JobStatus, QuoteStatus } from '@prisma/client';
 import { CSSProperties } from 'react';
 
 import { IconType, ImageType, LINK, NavBar } from '../global';
 import { RichText } from '../pages';
+import { TemplateMeta } from './template';
 
 export type ActionCallSignature =
   keyof typeof import('@/app/dashboard/actions').ACTIONS;
@@ -86,8 +88,9 @@ export type JOBAUDIO = JOBMEDIA & {
 export type QuoteType = {
   quoteId: string | null;
   version: string | null;
-  status: 'DRAFT' | 'SENT' | 'APPROVED' | 'ACCEPTED';
+  status: QuoteStatus;
   content: string;
+  template: { id: string; name: TemplateMeta['name'] };
 };
 
 export type JOBDETAILS = {
@@ -99,7 +102,7 @@ export type JOBDETAILS = {
   analysisNote: string;
   technicalDetails: { title: string; details: string }[];
   scope: string;
-  status?: 'DRAFT' | 'SENT' | 'APPROVED' | 'ACCEPTED';
+  status?: JobStatus;
 
   media: {
     images: JOBIMAGE[];
@@ -183,9 +186,32 @@ export type PageContextType = {
   pageInfo: HeaderType | null;
   setPageInfo: Dispatch<SetStateAction<HeaderType | null>>;
 };
+
 export type JobContextType = {
   job: JOBDETAILS;
-  setJobDetails: Dispatch<SetStateAction<JOBDETAILS | null>>;
+  actions: {
+    job: {
+      changeJobTitle: ({
+        prev,
+        value,
+      }: {
+        prev: string;
+        value: string;
+      }) => void;
+      changeJobStatus: (status: JobStatus) => void;
+    };
+    quote: {
+      changeQuote: ({ prev, value }: { prev: string; value: string }) => void;
+      changeQuoteStatus: (status: QuoteStatus) => void;
+      changeQuoteTemplate: ({
+        id,
+        name,
+      }: {
+        id: string;
+        name: TemplateMeta['name'];
+      }) => void;
+    };
+  };
 };
 
 export type TabContextType = {

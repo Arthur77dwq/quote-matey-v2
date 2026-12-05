@@ -1,9 +1,8 @@
 'use client';
 
-import { SubscriptionStatus } from '@prisma/client';
+import { JobStatus, SubscriptionStatus } from '@prisma/client';
 import * as Icons from 'lucide-react';
 import {
-  ChangeEvent,
   RefObject,
   Suspense,
   useCallback,
@@ -18,7 +17,11 @@ import { toast } from 'sonner';
 import { ACTIONS } from '@/app/dashboard/actions';
 import { newChat } from '@/app/dashboard/actions/chat';
 import { DATA } from '@/app/dashboard/chat/data';
-import { ActionAndStatsSidebar } from '@/app/dashboard/quotes/page';
+import {
+  QuoteActions,
+  QuoteHealth,
+  RecentTemplate,
+} from '@/app/dashboard/quotes/page';
 import {
   Sidebar,
   SidebarContent,
@@ -26,6 +29,7 @@ import {
   SidebarProvider,
 } from '@/components/ui/sidebar';
 import { Tabs, TabsContent, TabsList } from '@/components/ui/tabs';
+import { TEMPLATE } from '@/constant/quote/templates';
 import { useAuth } from '@/context/AuthContext';
 import { JobProvider, useJob } from '@/context/JobContext';
 import { usePage } from '@/context/PageContext';
@@ -45,10 +49,10 @@ import {
   QuoteActivityItem,
   QuoteActivityType,
 } from '@/types/dashboard/index';
+import { TemplateMeta } from '@/types/dashboard/template';
 import { IconKeys, PreviewFile } from '@/types/global';
 
 import { Icon } from '../icon';
-import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import ImagePreview from '../ui/images-preview-grid';
 import { Input } from '../ui/input';
@@ -61,8 +65,13 @@ import { ComponentRender } from './renderer';
 import { Status } from './statusLable';
 import { TabNavigation } from './tabNavigation';
 
-export function ChatHeader({ className }: { className?: string }) {
-  const { job } = useJob();
+export function ChatHeader({
+  className,
+  job,
+}: {
+  className?: string;
+  job: { jobId: string; updatedAt: string; status: JobStatus };
+}) {
   return (
     <div
       className={cn(
@@ -73,16 +82,7 @@ export function ChatHeader({ className }: { className?: string }) {
       <div className="w-fit h-full flex items-center justify-center gap-3">
         <span className="text-xs font-semibold text-neutral-700 flex items-center gap-2">
           <span>Job ID: </span>
-          {job.jobId ? (
-            <span>{job.jobId}</span>
-          ) : (
-            <Badge
-              variant="secondary"
-              className="rounded-full bg-neutral-200/40 shadow-xs font-semibold"
-            >
-              No job selected
-            </Badge>
-          )}
+          <span>{job.jobId || 'No job selected'}</span>
         </span>
         {job.status && <Status {...{ status: job.status }} />}
         <Separator
@@ -101,14 +101,10 @@ export function ChatHeader({ className }: { className?: string }) {
 }
 
 export function ChatDescription({ className }: { className?: string }) {
-  const [title, setTitle] = useState<string>('Bathroom renovation');
   const [editable, setEditable] = useState(false);
   const toggleEdit = () => setEditable((prev) => !prev);
-  const changeHandler = (
-    event: ChangeEvent<HTMLInputElement, HTMLInputElement>,
-  ) => setTitle(event.currentTarget.value);
-
-  const { job } = useJob();
+  const { job, actions } = useJob();
+  const [title, setTitle] = useState(job.title);
 
   return (
     job?.jobId && (
@@ -135,7 +131,10 @@ export function ChatDescription({ className }: { className?: string }) {
                 name="title"
                 type="text"
                 value={title}
-                onChange={changeHandler}
+                onChange={(e) => setTitle(e.currentTarget.value)}
+                onBlur={() =>
+                  actions.job.changeJobTitle({ prev: job.title, value: title })
+                }
                 className="max-w-50 h-full border border-neutral-500/30"
               />
               <div className="w-fit flex items-center justify-center">
@@ -823,7 +822,7 @@ export function ActivityView({
 
 export function PreviewSidebar({ data }: { data: typeof DATA.sidebar }) {
   const { tab, setTab } = useTab();
-  const { job } = useJob();
+  const { job, actions } = useJob();
   const { action, printAble } = usePage();
 
   return (
@@ -878,19 +877,35 @@ export function PreviewSidebar({ data }: { data: typeof DATA.sidebar }) {
                     <ComponentRender name={each.linkTo} />
                   </TabsContent>
                 ))}
-                <ActionAndStatsSidebar
-                  className="hidden lg:flex w-3/10"
-                  {...{
-                    onCopy: () => action.onCopy(),
-                    onExport: () =>
-                      action.onExport({
-                        ref: printAble.ref,
-                        title: job.title,
-                      }),
-                    onMarkSent: () => action.onMarkSent(),
-                    jobDetails: false,
-                  }}
-                />
+
+                <aside
+                  className={cn(
+                    'flex flex-col space-y-3',
+                    'hidden lg:flex w-3/10',
+                  )}
+                >
+                  <QuoteActions
+                    {...{
+                      onCopy: () => action.onCopy(),
+                      onExport: () =>
+                        action.onExport({
+                          ref: printAble.ref,
+                          title: job.title,
+                        }),
+                      onMarkSent: () => action.onMarkSent(),
+                    }}
+                  />
+                  <QuoteHealth />
+                  <RecentTemplate
+                    onChange={(value: {
+                      id: string;
+                      name: TemplateMeta['name'];
+                    }) => {
+                      actions.quote.changeQuoteTemplate(value);
+                    }}
+                    {...{ template: TEMPLATE }}
+                  />
+                </aside>
               </div>
             </SidebarContent>
           </Tabs>
@@ -939,7 +954,15 @@ export function ChatPage({
 "
         >
           <div className="w-full h-full min-h-0 flex flex-col">
-            {job && job.jobId && <ChatHeader />}
+            {job && job.jobId && job.status && (
+              <ChatHeader
+                job={{
+                  jobId: job.jobId,
+                  updatedAt: job.updatedAt,
+                  status: job.status,
+                }}
+              />
+            )}
 
             <div className="flex flex-1 min-h-0 w-full">
               <div className="flex flex-1 min-h-0 min-w-0 w-full flex-col items-center">

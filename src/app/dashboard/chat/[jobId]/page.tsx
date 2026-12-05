@@ -60,6 +60,10 @@ export default async function Page({ params }: PageProps) {
           version: '1.0',
           status: 'DRAFT',
           content: markdown,
+          template: {
+            name: 'professional',
+            id: 'professional-template-003',
+          },
         },
       } satisfies JOBDETAILS)
     : undefined;

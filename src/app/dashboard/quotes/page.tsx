@@ -1,5 +1,5 @@
 'use client';
-
+import { QuoteStatus } from '@prisma/client';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import {
   RefObject,
   useCallback,
@@ -31,15 +32,18 @@ import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
 
 import { getMarkdownComponents } from '@/components/dashboard/mdComponents';
-import { Status } from '@/components/dashboard/statusLable';
+import { Status, StatusSelector } from '@/components/dashboard/statusLable';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { SelectInput } from '@/components/ui/select';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { TEMPLATE } from '@/constant/quote/templates';
 import { usePage } from '@/context/PageContext';
 import { cn } from '@/lib/utils';
 import {
@@ -47,24 +51,15 @@ import {
   exportSelectedQuote,
   markSelectedQuoteAsSent,
 } from '@/lib/utils/quote';
-import { JOBDETAILS } from '@/types/dashboard';
-import { MarkdownTemplate } from '@/types/dashboard/template';
-
+import { QuoteType } from '@/types/dashboard';
 import {
-  HEADER,
-  MATERIALS,
-  QUOTE_TABS,
-  QuoteRecord,
-  QUOTES,
-  QuoteStatus,
-} from './data';
+  MarkdownTemplate,
+  Template,
+  TemplateMeta,
+} from '@/types/dashboard/template';
 
-const statusStyles: Record<QuoteStatus, string> = {
-  Draft: 'bg-[#E7F8EB] text-[#39A958]',
-  Sent: 'bg-[#EAF1FF] text-[#3978DC]',
-  Accepted: 'bg-[#E4F7E8] text-[#27A34D]',
-  Open: 'bg-[#FFF1DE] text-[#F29A2E]',
-};
+import { HEADER, MATERIALS, QUOTE_TABS, QuoteRecord, QUOTES } from './data';
+
 function generateQuoteCopyId(quoteId: string) {
   return `${quoteId}-copy-${Date.now()}`;
 }
@@ -109,19 +104,6 @@ const DEFAULT_SECTIONS: QuoteSections = {
 
 const fieldClass =
   'w-full rounded-md border border-[#DFE3E8] bg-white px-2 py-1.5 text-overline text-[#20242A] outline-none focus:border-[#FF5A1F]';
-
-function StatusBadge({ status }: { status: QuoteStatus }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex min-w-14 items-center justify-center rounded-lg px-2.5 py-1 text-overline font-semibold',
-        statusStyles[status],
-      )}
-    >
-      {status}
-    </span>
-  );
-}
 
 function QuoteRow({
   quote,
@@ -234,7 +216,7 @@ function QuoteRow({
       </div>
 
       <div className="flex sm:hidden items-center justify-between pt-1 border-t border-[#F0F2F5] text-overline">
-        <StatusBadge status={quote.status} />
+        <Status status={quote.status} />
         <div className="text-center">
           <strong className="block text-[0.8125rem] font-semibold text-[#20242A]">
             {quote.price}
@@ -273,7 +255,7 @@ function QuoteRow({
         </span>
       </span>
       <span className="hidden sm:inline-flex">
-        <StatusBadge status={quote.status} />
+        <Status status={quote.status} />
       </span>
       <span className="hidden sm:block text-center">
         <strong className="block text-[0.8125rem] font-semibold text-[#20242A]">
@@ -1005,11 +987,16 @@ export function QuotePreview({
   closeEditor?: () => void;
   saveSection?: (patch: Partial<QuoteSections>, message: string) => void;
   sections?: QuoteSections;
-  job?: JOBDETAILS;
+  job?: {
+    title: string;
+    quote: QuoteType;
+    changeQuoteStatus: (status: QuoteStatus) => void;
+    changeQuote: ({ prev, value }: { prev: string; value: string }) => void;
+  };
 }) {
   const { action, printAble } = usePage();
   const [editable, setEditable] = useState(false);
-  const [quote, setQuote] = useState(job?.quote || { content: '' });
+
   const modes = useMemo(
     () => [
       { label: 'Edit', value: 'edit' },
@@ -1025,6 +1012,7 @@ export function QuotePreview({
     const currentIndex = modes.findIndex((m) => m.value === mode.value);
     setMode(modes[currentIndex === 0 ? currentIndex + 1 : currentIndex - 1]);
   }, [modes, mode.value]);
+
   const modeChangeHandler = async (mode: string) => {
     switch (mode) {
       case 'edit':
@@ -1036,13 +1024,6 @@ export function QuotePreview({
         setEditable(false);
         break;
     }
-  };
-
-  const handleSave = ({ prev, value }: { prev: string; value: string }) => {
-    setQuote((oldValue) => ({
-      ...oldValue,
-      content: oldValue?.content.replace(prev, value),
-    }));
   };
 
   useEffect(() => {
@@ -1076,7 +1057,26 @@ export function QuotePreview({
                 value={mode}
                 defaultValue="preview"
               />
-              {job.quote.status && <Status {...{ status: job.quote.status }} />}
+              {job.quote.status && (
+                <StatusSelector
+                  className="text-xs font-semibold"
+                  {...{
+                    options: [
+                      { label: 'DRAFT', value: 'DRAFT' },
+                      { label: 'APPROVED', value: 'APPROVED' },
+                      { label: 'SENT', value: 'SENT' },
+                      { label: 'ACCEPTED', value: 'ACCEPTED' },
+                      { label: 'READY', value: 'READY' },
+                      { label: 'VIEWED', value: 'VIEWED' },
+                      { label: 'EXPIRED', value: 'EXPIRED' },
+                      { label: 'REJECTED', value: 'REJECTED' },
+                    ],
+                    quote: job.quote,
+                    onChange: (value) =>
+                      job.changeQuoteStatus(value as QuoteStatus),
+                  }}
+                />
+              )}
             </div>
             <div className="flex items-center gap-0 w-fit lg:hidden">
               <Tooltip>
@@ -1141,11 +1141,11 @@ export function QuotePreview({
               remarkPlugins={[remarkGfm]}
               components={getMarkdownComponents({
                 editable,
-                onSave: handleSave,
+                onSave: job.changeQuote,
                 style,
               })}
             >
-              {quote.content}
+              {job.quote.content}
             </ReactMarkdown>
           </div>
         </div>
@@ -1172,26 +1172,81 @@ export function QuotePreview({
   );
 }
 
+export function RecentTemplate({
+  template,
+  onChange,
+}: {
+  onChange: ({ id, name }: { id: string; name: TemplateMeta['name'] }) => void;
+  template: typeof TEMPLATE;
+}) {
+  const changeHandler = (value: string) => {
+    const selected: Template = Object.values(template).filter(
+      (temp) => temp.id === value,
+    )[0];
+    onChange({ name: selected.meta.name, id: selected.id });
+  };
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#E8EAED] bg-white p-3">
+      <h3 className="mb-3 text-[0.8125rem] font-semibold">Recent Templetes</h3>
+      <RadioGroup
+        onValueChange={changeHandler}
+        defaultValue={'basic-template-001'}
+        className="flex flex-wrap justify-between"
+      >
+        {Object.values(template)
+          .splice(0, 3)
+          .map(({ id, meta }) => (
+            <div
+              key={id}
+              className="shadow rounded-sm overflow-hidden hover:bg-blue-300/50 w-10 h-10 flex items-center gap-3"
+            >
+              <RadioGroupItem value={id} id={id} className="hidden" />
+
+              <Label htmlFor={id} className="text-[0.5rem] flex flex-col">
+                <div className="w-full h-full">
+                  <Image
+                    width={500}
+                    height={500}
+                    src={meta.img}
+                    alt={`${meta.name} Template`}
+                    className="w-full h-full"
+                  />
+                </div>
+
+                <span>{meta.name}</span>
+              </Label>
+            </div>
+          ))}
+        <Link
+          href="/dashboard/template"
+          className="shadow rounded-sm overflow-hidden hover:bg-blue-300/50 w-10 h-10 flex justify-center items-center gap-3"
+        >
+          <span className="text-overline">More</span>
+        </Link>
+      </RadioGroup>
+    </div>
+  );
+}
+
 export function ActionAndStatsSidebar({
   onCopy,
   onExport,
   onMarkSent,
   quote,
-  jobDetails = false,
   className,
 }: {
   onCopy: () => void;
   onExport: () => void;
   onMarkSent: () => void;
   quote?: QuoteRecord;
-  jobDetails: boolean;
   className?: string;
 }) {
   return (
     <aside className={cn('flex flex-col space-y-3', className)}>
       <QuoteActions {...{ onCopy, onExport, onMarkSent }} />
       <QuoteHealth />
-      {jobDetails && quote && <JobDetails quote={quote} />}
+      {quote && <JobDetails quote={quote} />}
     </aside>
   );
 }
@@ -1225,6 +1280,7 @@ function QuoteDetails({
   const [editingSection, setEditingSection] = useState<number | null>(null);
   const topMenuRef = useRef<HTMLDivElement>(null);
   const hasUnsavedChanges = name.trim() !== quote.title;
+  const [quoteData, setQuote] = useState(quote);
 
   const toggleSection = (section: number) =>
     setEditingSection((current) => (current === section ? null : section));
@@ -1368,9 +1424,28 @@ function QuoteDetails({
                   Save updates
                 </button>
               )}
-              <button className="rounded-md bg-[#E7F8EB] px-3 py-1.5 sm:py-2 text-overline font-semibold text-[#36A657]">
-                {quote.status}⌄
-              </button>
+              <StatusSelector
+                className="text-xs font-semibold"
+                {...{
+                  options: [
+                    { label: 'DRAFT', value: 'DRAFT' },
+                    { label: 'APPROVED', value: 'APPROVED' },
+                    { label: 'SENT', value: 'SENT' },
+                    { label: 'ACCEPTED', value: 'ACCEPTED' },
+                    { label: 'READY', value: 'READY' },
+                    { label: 'VIEWED', value: 'VIEWED' },
+                    { label: 'EXPIRED', value: 'EXPIRED' },
+                    { label: 'REJECTED', value: 'REJECTED' },
+                  ],
+                  quote: { status: quoteData.status },
+                  onChange: (value: string) => {
+                    setQuote((prev) => ({
+                      ...prev,
+                      status: value as QuoteStatus,
+                    }));
+                  },
+                }}
+              />
             </div>
           </div>
           <div className="mt-3 sm:mt-5 flex gap-5 sm:gap-8 overflow-x-auto scrollbar-none text-overline font-medium text-[#5F6772]">
@@ -1407,7 +1482,6 @@ function QuoteDetails({
 
             <ActionAndStatsSidebar
               {...{ onCopy, onExport, onMarkSent, quote }}
-              jobDetails
             />
           </div>
         ) : (
@@ -1530,14 +1604,14 @@ export default function QuotesPage() {
 
   const markQuoteAsSent = (id: string) => {
     const quote = quotes.find((item) => item.id === id);
-    if (!quote || quote.status === 'Sent') {
+    if (!quote || quote.status === 'SENT') {
       toast.info('This quote is already marked as sent.');
       return;
     }
 
     setQuotes((current) =>
       current.map((item) =>
-        item.id === id ? { ...item, status: 'Sent' } : item,
+        item.id === id ? { ...item, status: 'SENT' } : item,
       ),
     );
     toast.success('Quote marked as sent.');
@@ -1549,7 +1623,7 @@ export default function QuotesPage() {
       id: generateQuoteCopyId(quote.id),
       jobId: `${quote.jobId}-COPY`,
       title: `Copy of ${quote.title}`,
-      status: 'Draft',
+      status: 'DRAFT',
       date: 'Today',
       time: 'Now',
     };

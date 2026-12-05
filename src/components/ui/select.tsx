@@ -178,6 +178,7 @@ function SelectInput({
   className,
   defaultValue,
   onChange,
+  children,
 }: {
   value: { label: string; value: string } | null;
   onChange: (mode: string) => void;
@@ -185,6 +186,7 @@ function SelectInput({
   defaultValue?: string;
   className?: string;
   label?: string;
+  children?: React.ReactNode;
 }) {
   return (
     <Select
@@ -202,9 +204,10 @@ function SelectInput({
       </SelectTrigger>
       <SelectContent className="bg-white border-none text-[0.625rem]">
         <SelectGroup>
-          {label && (
-            <SelectLabel className=" text-[0.625rem]">{label}</SelectLabel>
-          )}
+          <SelectLabel className=" text-[0.625rem]">
+            {label ? label : children}
+          </SelectLabel>
+
           {items.map((item) => (
             <SelectItem
               className="text-[0.625rem]"

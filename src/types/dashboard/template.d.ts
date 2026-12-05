@@ -17,3 +17,13 @@ type MarkdownElement =
 
 export type MarkdownTemplate = Record<MarkdownElement, string>;
 export type TemplateName = keyof typeof TEMPLATE;
+export type TemplateMeta = {
+  name: TemplateName;
+  img: string;
+};
+
+export type Template = {
+  id: string;
+  meta: TemplateMeta;
+  style: MarkdownTemplate;
+};

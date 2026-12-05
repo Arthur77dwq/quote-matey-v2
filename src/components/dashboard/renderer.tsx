@@ -14,7 +14,7 @@ import { ActivityView, ChatContent } from './chat';
 import { JobDescription } from './jobDescription';
 
 export const ComponentRender = ({ name }: { name: string }) => {
-  const { job } = useJob();
+  const { job, actions } = useJob();
   const { setTab } = useTab();
 
   const activities: QuoteActivityItem[] = [
@@ -50,7 +50,16 @@ export const ComponentRender = ({ name }: { name: string }) => {
       useEffect(() => setPrintAble(quoteRef), [quoteRef, setPrintAble]);
       return (
         <QuotePreview
-          {...{ job, style: TEMPLATE['professional'], ref: quoteRef }}
+          {...{
+            job: {
+              title: job.title,
+              quote: job.quote,
+              changeQuote: actions.quote.changeQuote,
+              changeQuoteStatus: actions.quote.changeQuoteStatus,
+            },
+            style: TEMPLATE[job.quote.template.name].style,
+            ref: quoteRef,
+          }}
         />
       );
     },
