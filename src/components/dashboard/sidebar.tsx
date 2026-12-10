@@ -181,10 +181,13 @@ function StatsCard({ style, title, primaryCTA, consumption }: StatSummary) {
           <div className="w-full">
             <Button
               variant="outline"
-              className="flex flex-col gap-1 p-2 text-white bg-orange-600 w-full h-fit rounded-md"
+              className="flex flex-col gap-1 p-2 text-white bg-orange-600 w-full! h-fit rounded-md"
             >
               {primaryCTA.title.active && (
-                <DynamicNode className="w-full text-xs" {...primaryCTA.title} />
+                <DynamicNode
+                  className="w-full! text-xs"
+                  {...primaryCTA.title}
+                />
               )}
               {primaryCTA.description.active && (
                 <DynamicNode
@@ -343,7 +346,7 @@ export default function SideBar({
               <form className="w-full" action={ACTIONS[primaryCta.action]}>
                 <Button
                   variant="outline"
-                  className="text-white bg-orange-600 w-full rounded-md"
+                  className="text-white bg-orange-600 w-full! rounded-md"
                 >
                   {primaryCta.title.active && (
                     <DynamicNode {...primaryCta.title} />
