@@ -20,7 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { usePage } from '@/context/PageContext';
 
 /* ---------- data ---------- */
 
@@ -137,6 +138,20 @@ function SuffixInput({
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState('business-profile');
   const [businessName, setBusinessName] = useState('John D. Plumbing Co.');
+  const { setPageInfo } = usePage();
+
+  useEffect(() => {
+    setPageInfo({
+      content: {
+        active: true,
+        title: { active: true, content: 'Settings' },
+        description: {
+          active: true,
+          content: 'Manage your business, pricing and AI preferences',
+        },
+      },
+    });
+  }, [setPageInfo]);
 
   const goTo = (key: string) => {
     setActiveTab(key);
