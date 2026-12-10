@@ -1,5 +1,9 @@
+import dotenv from 'dotenv';
 import path from 'path';
 import { defineConfig } from 'vitest/config';
+
+dotenv.config({ path: '.env' });
+dotenv.config();
 
 export default defineConfig({
   test: {
@@ -17,6 +21,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      'server-only': path.resolve(
+        __dirname,
+        './src/lib/test/mocks/server-only.ts',
+      ),
     },
   },
 });

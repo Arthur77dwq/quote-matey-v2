@@ -16,8 +16,7 @@ export async function getAllMessage({
   if (!job) {
     throw Error(`jobId ${jobId} is not associated with provided uid ${uid}`);
   }
-
-  return await prisma.conversation.findMany({
+  const data = await prisma.conversation.findMany({
     where: {
       jobId,
     },
@@ -28,6 +27,7 @@ export async function getAllMessage({
       createdAt: 'asc',
     },
   });
+  return data;
 }
 
 export async function getMessage({

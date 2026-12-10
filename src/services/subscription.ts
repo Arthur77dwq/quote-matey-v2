@@ -24,7 +24,7 @@ import { PaypalWebhookEvent } from '@/lib/paypal/schema';
 import { toDate } from '@/lib/utils';
 import { PaypalVerifyResponse } from '@/types/paypal/subscription';
 
-import { ensureUsage } from './usage';
+import { usage } from './server/usage.service';
 
 export async function hasActivePlanByUid(uid: string) {
   const subscription = await getSubscriptionByUser(uid, false);
@@ -84,7 +84,7 @@ export async function activateSubscriptionService(
   );
 
   if (subscription) {
-    await ensureUsage(subscription);
+    await usage.ensure(subscription);
     return { subscription, status: true };
   }
   return { subscription, status: false };

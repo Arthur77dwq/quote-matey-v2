@@ -3,20 +3,13 @@ import 'server-only';
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { ConversationWithMedia, ConversationWithoutMedia } from '@/types/chat';
 
 type CreateConversationInput = {
   data: Prisma.ConversationCreateInput;
   tx?: Prisma.TransactionClient;
   includeMedia?: boolean;
 };
-
-type ConversationWithMedia = Prisma.ConversationGetPayload<{
-  include: { media: true };
-}>;
-
-type ConversationWithoutMedia = Prisma.ConversationGetPayload<
-  Record<string, never>
->;
 
 export function createConversation(
   input: CreateConversationInput & { includeMedia: true },

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getAllMessage } from '@/db/conversation/read';
 import { withAuth } from '@/lib/auth/withAuth';
-import { serverLogger } from '@/lib/logger';
+import { logger } from '@/lib/logger';
 import {
   createHistoryStream,
   mapConversationToMessage,
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
         },
       );
     } catch (e) {
-      serverLogger.error(`${e}`);
+      logger.error(`${e}`);
       return NextResponse.json(
         {
           role: 'assistant',

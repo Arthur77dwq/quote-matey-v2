@@ -10,7 +10,7 @@ import { getUserUsage } from '@/db/usage/read';
 import { getUserId } from '@/lib/auth/user';
 import { Subscription } from '@/types/subscription';
 
-import { getCurrentUserSubscription } from './subscription';
+import { getCurrentUserSubscription } from '../subscription';
 
 export async function updateUsage(types: string[]) {
   const { uid } = await getUserId();
@@ -79,3 +79,10 @@ export async function ensureUsage(subscription: Subscription) {
     }
   }
 }
+
+export const usage = {
+  ensure: ensureUsage,
+  resetFreePlan: resetFreePlanUsage,
+  reset: resetUsageRows,
+  update: updateUsage,
+};

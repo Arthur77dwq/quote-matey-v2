@@ -1,22 +1,28 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
-import { getAllJob } from '@/db/job/read';
+import { getAllJob, getJobById } from '@/db/job/read';
 import { withAuth } from '@/lib/auth/withAuth';
-import { serverLogger } from '@/lib/logger';
+import { logger } from '@/lib/logger';
 
-export function GET() {
+export function GET(request: NextRequest) {
   return withAuth(async (uid) => {
     try {
-      const allJob = await getAllJob({ uid });
-      if (allJob) {
-        return NextResponse.json(allJob, {
-          status: 200,
-        });
+      const id = request.nextUrl.searchParams.get('id');
+      if (id) {
+        const job = await getJobById({ uid, jobId: id });
+        return NextResponse.json(job, { status: 200 });
       } else {
-        return NextResponse.json([], { status: 200 });
+        const allJob = await getAllJob({ uid });
+        if (allJob) {
+          return NextResponse.json(allJob, {
+            status: 200,
+          });
+        } else {
+          return NextResponse.json([], { status: 200 });
+        }
       }
     } catch (e) {
-      serverLogger.error(`${e}`);
+      logger.error(`${e}`);
       return NextResponse.json(
         {
           msg: 'Something went Wrong',
@@ -24,5 +30,5 @@ export function GET() {
         { status: 500 },
       );
     }
-  });
+  }, request);
 }

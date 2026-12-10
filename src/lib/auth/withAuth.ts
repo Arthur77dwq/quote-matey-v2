@@ -10,7 +10,7 @@ export async function withAuth(
   req?: NextRequest,
 ): Promise<Response> {
   try {
-    const authHeader = req?.headers.get('authorization');
+    const authHeader = req?.headers?.get('authorization');
 
     const bearerToken = authHeader?.startsWith('Bearer ')
       ? authHeader.slice(7)

@@ -29,6 +29,7 @@ import {
   SidebarProvider,
 } from '@/components/ui/sidebar';
 import { Tabs, TabsContent, TabsList } from '@/components/ui/tabs';
+import { activityConfig } from '@/constant/chat';
 import { TEMPLATE } from '@/constant/quote/templates';
 import { useAuth } from '@/context/AuthContext';
 import { JobProvider, useJob } from '@/context/JobContext';
@@ -36,19 +37,15 @@ import { usePage } from '@/context/PageContext';
 import { TabProvider, useTab } from '@/context/TabContext';
 import { logger } from '@/lib/logger';
 import { cn, formatCreatedAt, getTimeDifference } from '@/lib/utils';
-import { readAIStream, StreamEvent } from '@/lib/utils/chat';
+import { readAIStream, updateMessages } from '@/lib/utils/chat';
 import { compressImage } from '@/lib/utils/compress-image';
 import { fileToBase64 } from '@/lib/utils/image-to-base64';
 import { prepareMessage } from '@/lib/utils/message';
 import { chatService } from '@/services/client/chat.service';
 import { jobService } from '@/services/client/job.service';
 import { quoteService } from '@/services/client/quote.service';
-import type { Job, Message } from '@/types/chat';
-import {
-  JOBDETAILS,
-  QuoteActivityItem,
-  QuoteActivityType,
-} from '@/types/dashboard/index';
+import type { Job, Message, StreamEvent } from '@/types/chat';
+import { JOBDETAILS, QuoteActivityItem } from '@/types/dashboard/index';
 import { TemplateMeta } from '@/types/dashboard/template';
 import { IconKeys, PreviewFile } from '@/types/global';
 
@@ -362,105 +359,7 @@ export function ChatContent() {
   };
 
   const eventMapper = (event: StreamEvent) => {
-    switch (event.type) {
-      case 'message_saved': {
-        setMessages((prev) => {
-          const tempMessage = prev.find((msg) => msg.id === event.tempId);
-
-          if (!tempMessage) return prev;
-
-          const alreadyExists = prev.some((msg) => msg.id === event.messageId);
-
-          if (alreadyExists) {
-            return prev.filter((msg) => msg.id !== event.tempId);
-          }
-
-          return prev.map((msg) =>
-            msg.id === event.tempId
-              ? {
-                  ...msg,
-                  id: event.messageId,
-                  status: 'saved',
-                }
-              : msg,
-          );
-        });
-
-        break;
-      }
-
-      case 'message_start': {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: event.messageId,
-            role: event.role,
-            parts: [{ text: '' }],
-            status: 'streaming',
-          },
-        ]);
-
-        break;
-      }
-
-      case 'text_delta': {
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === event.messageId
-              ? {
-                  ...msg,
-                  parts: (() => {
-                    const parts = [...msg.parts];
-                    const lastPart = parts[parts.length - 1];
-
-                    if (lastPart && 'text' in lastPart) {
-                      parts[parts.length - 1] = {
-                        text: lastPart.text + event.content,
-                      };
-                    } else {
-                      parts.push({ text: event.content });
-                    }
-
-                    return parts;
-                  })(),
-                }
-              : msg,
-          ),
-        );
-
-        break;
-      }
-
-      case 'message_complete': {
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === event.messageId ? { ...msg, status: 'completed' } : msg,
-          ),
-        );
-
-        break;
-      }
-
-      case 'error': {
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === event.messageId
-              ? {
-                  ...msg,
-                  status: 'failed',
-                  error: {
-                    code: event.code,
-                    message: event.message,
-                    retryable: event.retryable,
-                  },
-                }
-              : msg,
-          ),
-        );
-
-        break;
-      }
-    }
+    setMessages((prev) => updateMessages(prev, event));
   };
 
   const sendMessage = useCallback(
@@ -724,40 +623,6 @@ function formatActivityDate(date: Date | string) {
     minute: '2-digit',
   }).format(new Date(date));
 }
-
-export const activityConfig: Record<
-  QuoteActivityType,
-  { icon: keyof typeof Icons | IconKeys; color: string }
-> = {
-  CREATED: {
-    icon: 'FilePlus',
-    color: 'text-blue-600 bg-blue-100',
-  },
-  UPDATED: {
-    icon: 'Pencil',
-    color: 'text-amber-600 bg-amber-100',
-  },
-  SENT: {
-    icon: 'Send',
-    color: 'text-indigo-600 bg-indigo-100',
-  },
-  VIEWED: {
-    icon: 'Eye',
-    color: 'text-gray-600 bg-gray-100',
-  },
-  APPROVED: {
-    icon: 'CheckCircle2',
-    color: 'text-green-600 bg-green-100',
-  },
-  REJECTED: {
-    icon: 'XCircle',
-    color: 'text-red-600 bg-red-100',
-  },
-  COMMENTED: {
-    icon: 'MessageSquare',
-    color: 'text-purple-600 bg-purple-100',
-  },
-};
 
 export function ActivityView({
   activities,

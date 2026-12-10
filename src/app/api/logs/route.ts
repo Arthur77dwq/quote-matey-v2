@@ -1,5 +1,5 @@
 import { withAuth } from '@/lib/auth/withAuth';
-import { serverLogger as logger } from '@/lib/logger';
+import { logger } from '@/lib/logger';
 
 export async function POST(req: Request) {
   return withAuth(async () => {

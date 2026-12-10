@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { GenerationStatus, MessageAuthor } from '@prisma/client';
 
 import { createConversation } from '@/db/conversation/create';

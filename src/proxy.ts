@@ -59,13 +59,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    '/api/subscription/:path',
-    '/api/user/:path',
-    '/api/chat',
-    '/pricing/:path*',
-    '/login',
-    '/signup',
-    '/dashboard/:path*',
-  ],
+  matcher: ['/pricing/:path*', '/login', '/signup', '/dashboard/:path*'],
 };

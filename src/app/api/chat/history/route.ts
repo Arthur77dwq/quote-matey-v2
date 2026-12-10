@@ -10,6 +10,7 @@ import {
 export async function GET(request: NextRequest) {
   return withAuth(async (uid) => {
     const jobId = request.nextUrl.searchParams.get('jobId') as string;
+
     try {
       const messages = await getAllMessage({
         uid,
@@ -34,5 +35,5 @@ export async function GET(request: NextRequest) {
         new URL('/dashboard/chat', process.env.NEXT_PUBLIC_APP_URL),
       );
     }
-  });
+  }, request);
 }
