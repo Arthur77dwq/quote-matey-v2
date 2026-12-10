@@ -238,7 +238,7 @@ describe('Chat API', () => {
     beforeEach(() => {
       vi.clearAllMocks();
       process.env.GEMINI_API_KEY = 'test-key';
-      vi.mocked(updateUsage).mockResolvedValue(undefined);
+      vi.mocked(usageMock.update).mockResolvedValue(undefined);
       vi.mocked(getUserId).mockResolvedValue({
         uid: uid,
       } as DecodedIdToken);

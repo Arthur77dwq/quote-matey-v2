@@ -1,4 +1,4 @@
-import { QuoteStatus } from '@prisma/client';
+import { JobStatus, QuoteStatus } from '@prisma/client';
 
 import { cn } from '@/lib/utils';
 
@@ -18,15 +18,16 @@ export const variants = {
   SENT: 'bg-[#3B82F6]/10 text-[#3B82F6]',
   VIEWED: 'bg-[#06B6D4]/10 text-[#06B6D4]',
   APPROVED: 'bg-[#8B5CF6]/10 text-[#8B5CF6]',
+  ACCEPTED: 'bg-[#8B5CF6]/10 text-[#8B5CF6]',
   REJECTED: 'bg-[#EF4444]/10 text-[#EF4444]',
   EXPIRED: 'bg-[#6B7280]/10 text-[#6B7280]',
-} satisfies Record<QuoteStatus, string>;
+} satisfies Record<QuoteStatus | JobStatus, string>;
 
 export function Status({
   status,
   className,
 }: {
-  status: QuoteStatus;
+  status: QuoteStatus | JobStatus;
   className?: string;
 }) {
   const variant = variants[status];

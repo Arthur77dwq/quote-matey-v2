@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { resetFreePlanUsage } from '@/services/usage';
+import { usage } from '@/services/server/usage.service';
 
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  await resetFreePlanUsage();
+  await usage.resetFreePlan();
 
   return NextResponse.json({
     success: true,

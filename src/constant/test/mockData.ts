@@ -9,6 +9,7 @@ export function getMockedMessage({
   uid: string;
   jobId: string;
 }): Awaited<ReturnType<typeof getAllMessage>> {
+  const timestamp = new Date('2026-12-10T12:16:00.143Z');
   return [
     {
       msgId: `${messageIdPrefix}-0`,
@@ -18,8 +19,8 @@ export function getMockedMessage({
       message: '',
       generationStatus: 'COMPLETED',
       errorMessage: 'Empty AI response',
-      createdAt: new Date('2026-12-10T12:06:35.212Z'),
-      updatedAt: new Date('2026-12-10T12:35:44.036Z'),
+      createdAt: timestamp,
+      updatedAt: timestamp,
       media: [],
     },
     {
@@ -30,8 +31,8 @@ export function getMockedMessage({
       message: '',
       generationStatus: 'FAILED',
       errorMessage: 'Empty AI response',
-      createdAt: '2026-12-10T12:16:00.143Z',
-      updatedAt: '2026-12-10T12:35:44.036Z',
+      createdAt: timestamp,
+      updatedAt: timestamp,
       media: [],
     },
     {
@@ -42,8 +43,8 @@ export function getMockedMessage({
       message: '',
       generationStatus: 'COMPLETED',
       errorMessage: 'Empty AI response',
-      createdAt: '2026-12-10T12:16:00.143Z',
-      updatedAt: '2026-12-10T12:35:44.036Z',
+      createdAt: timestamp,
+      updatedAt: timestamp,
       media: [],
     },
     {
@@ -54,8 +55,8 @@ export function getMockedMessage({
       message: '',
       generationStatus: 'COMPLETED',
       errorMessage: 'Empty AI response',
-      createdAt: '2026-12-10T12:30:50.434Z',
-      updatedAt: '2026-12-10T12:35:44.036Z',
+      createdAt: timestamp,
+      updatedAt: timestamp,
       media: [],
     },
     {
@@ -66,8 +67,8 @@ export function getMockedMessage({
       message: '',
       generationStatus: 'FAILED',
       errorMessage: 'Empty AI response',
-      createdAt: '2026-12-10T12:35:44.036Z',
-      updatedAt: '2026-12-10T12:35:44.036Z',
+      createdAt: timestamp,
+      updatedAt: timestamp,
       media: [],
     },
     {
@@ -78,8 +79,8 @@ export function getMockedMessage({
       message: '',
       generationStatus: 'COMPLETED',
       errorMessage: 'Empty AI response',
-      createdAt: '2026-12-10T12:35:44.036Z',
-      updatedAt: '2026-12-10T12:35:44.036Z',
+      createdAt: timestamp,
+      updatedAt: timestamp,
       media: [],
     },
   ];

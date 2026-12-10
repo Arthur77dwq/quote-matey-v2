@@ -31,14 +31,14 @@ export const markSelectedQuoteAsSent = ({
   selectedQuote: QuoteRecord;
   setQuotes: React.Dispatch<React.SetStateAction<QuoteRecord[]>>;
 }) => {
-  if (!selectedQuote || selectedQuote.status === 'Sent') {
+  if (!selectedQuote || selectedQuote.status === 'SENT') {
     toast.info('This quote is already marked as sent.');
     return;
   }
 
   setQuotes((current) =>
     current.map((quote) =>
-      quote.id === selectedQuote.id ? { ...quote, status: 'Sent' } : quote,
+      quote.id === selectedQuote.id ? { ...quote, status: 'SENT' } : quote,
     ),
   );
   toast.success('Quote marked as sent.');
