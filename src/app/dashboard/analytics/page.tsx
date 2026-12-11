@@ -23,7 +23,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { type DateRange } from 'react-day-picker';
 import {
   Area,
@@ -45,6 +45,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { usePage } from '@/context/PageContext';
 import { cn } from '@/lib/utils';
 
 import {
@@ -632,6 +633,17 @@ function DynamicDateRangePicker({
 }
 
 export default function AnalyticsPage() {
+  const { setPageInfo } = usePage();
+
+  useEffect(() => {
+    setPageInfo({
+      content: {
+        active: true,
+        title: { active: true, content: 'Analytics Overview' },
+        description: { active: true, content: '' },
+      },
+    });
+  }, [setPageInfo]);
   const today = useMemo(() => startOfDay(new Date()), []);
   const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>(() => ({
     from: subDays(today, 29),

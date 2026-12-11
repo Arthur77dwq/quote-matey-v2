@@ -1,22 +1,35 @@
-import { NextRequest } from 'next/server';
+import 'server-only';
 
+import { NextRequest, NextResponse } from 'next/server';
+
+import { logger } from '../logger';
 import { getUserId } from './user';
 
 export async function withAuth(
-  handler: (uid: string) => Promise<Response>,
+  handler: (uid: string) => Response | Promise<Response>,
   req?: NextRequest,
 ): Promise<Response> {
   try {
-    const authHeader = req?.headers.get('authorization');
+    const authHeader = req?.headers?.get('authorization');
 
-    const token = authHeader?.startsWith('Bearer ')
-      ? authHeader.split('Bearer ')[1]
+    const bearerToken = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice(7)
       : undefined;
 
+    const cookieToken = req ? req.cookies.get('token')?.value : undefined;
+
+    const token = bearerToken || cookieToken;
+
+    if (!token) {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    }
+
     const { uid } = await getUserId(token);
-    return handler(uid);
-  } catch {
-    return new Response('Unauthorized', { status: 401 });
+
+    return await handler(uid);
+  } catch (error) {
+    logger.error(`${error}`);
+    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
 }
 

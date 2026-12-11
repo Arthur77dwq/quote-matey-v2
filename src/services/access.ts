@@ -23,7 +23,6 @@ export async function canUserUseFeature({
   }
 
   const usage = await getUserUsage(firebase_uid, sub.plan_id);
-
   const limit = await getPlanLimit(sub.plan_id);
 
   if (!usage || !limit) {

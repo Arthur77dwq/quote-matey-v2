@@ -9,9 +9,10 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { usePage } from '@/context/PageContext';
 import { cn } from '@/lib/utils';
 
 import {
@@ -30,6 +31,21 @@ export default function PlanPage() {
   const [showUsageModal, setShowUsageModal] = useState(false);
   const [showBillingModal, setShowBillingModal] = useState(false);
   const [isProcessingUpgrade, setIsProcessingUpgrade] = useState(false);
+
+  const { setPageInfo } = usePage();
+
+  useEffect(() => {
+    setPageInfo({
+      content: {
+        active: true,
+        title: { active: true, content: 'Plan & Billing' },
+        description: {
+          active: true,
+          content: 'Manage your subscription, usage and billing details',
+        },
+      },
+    });
+  }, [setPageInfo]);
 
   const handleUpgradeClick = (plan: PlanCardData) => {
     if (plan.isCurrent) {

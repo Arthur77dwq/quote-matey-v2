@@ -1,6 +1,6 @@
 import { MODELS } from '@/constant/ai';
 import { GoogleAI, OpenAIGenAI } from '@/lib/ai/ai';
-import { serverLogger } from '@/lib/logger';
+import { logger } from '@/lib/logger';
 import { ApiError, Message } from '@/types/chat';
 
 export const maxDuration = 60;
@@ -51,7 +51,7 @@ async function* generateWithRetry(
 
   while (attempt < MAX_RETRIES) {
     try {
-      yield* ai.generate(
+      yield* ai.generateStream(
         model,
         maxOutputTokens,
         abortTimeout,
@@ -97,7 +97,7 @@ function getAI(compatibility: string) {
       break;
 
     default:
-      serverLogger.error('No compatible AI model found.');
+      logger.error('No compatible AI model found.');
       throw new Error('No compatible AI model found.');
   }
 

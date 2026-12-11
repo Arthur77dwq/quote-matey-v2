@@ -1,5 +1,5 @@
 'use client';
-
+import { QuoteStatus } from '@prisma/client';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -18,25 +18,48 @@ import {
   X,
 } from 'lucide-react';
 import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
 
-import { cn } from '@/lib/utils';
-
+import { getMarkdownComponents } from '@/components/dashboard/mdComponents';
+import { Status, StatusSelector } from '@/components/dashboard/statusLable';
+import { Icon } from '@/components/icon';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { SelectInput } from '@/components/ui/select';
 import {
-  MATERIALS,
-  QUOTE_TABS,
-  QuoteRecord,
-  QUOTES,
-  QuoteStatus,
-} from './data';
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { TEMPLATE } from '@/constant/quote/templates';
+import { usePage } from '@/context/PageContext';
+import { cn } from '@/lib/utils';
+import {
+  copySelectedQuote,
+  exportSelectedQuote,
+  markSelectedQuoteAsSent,
+} from '@/lib/utils/quote';
+import { QuoteType } from '@/types/dashboard';
+import {
+  MarkdownTemplate,
+  Template,
+  TemplateMeta,
+} from '@/types/dashboard/template';
 
-const statusStyles: Record<QuoteStatus, string> = {
-  Draft: 'bg-[#E7F8EB] text-[#39A958]',
-  Sent: 'bg-[#EAF1FF] text-[#3978DC]',
-  Accepted: 'bg-[#E4F7E8] text-[#27A34D]',
-  Open: 'bg-[#FFF1DE] text-[#F29A2E]',
-};
+import { HEADER, MATERIALS, QUOTE_TABS, QuoteRecord, QUOTES } from './data';
+
 function generateQuoteCopyId(quoteId: string) {
   return `${quoteId}-copy-${Date.now()}`;
 }
@@ -80,20 +103,7 @@ const DEFAULT_SECTIONS: QuoteSections = {
 };
 
 const fieldClass =
-  'w-full rounded-md border border-[#DFE3E8] bg-white px-2 py-1.5 text-[0.6875rem] text-[#20242A] outline-none focus:border-[#FF5A1F]';
-
-function StatusBadge({ status }: { status: QuoteStatus }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex min-w-14 items-center justify-center rounded-lg px-2.5 py-1 text-[0.6875rem] font-semibold',
-        statusStyles[status],
-      )}
-    >
-      {status}
-    </span>
-  );
-}
+  'w-full rounded-md border border-[#DFE3E8] bg-white px-2 py-1.5 text-overline text-[#20242A] outline-none focus:border-[#FF5A1F]';
 
 function QuoteRow({
   quote,
@@ -167,7 +177,7 @@ function QuoteRow({
                       onSelect();
                       onToggleMenu();
                     }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                    className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
                   >
                     Open quote
                   </button>
@@ -178,7 +188,7 @@ function QuoteRow({
                       onDuplicate();
                       onToggleMenu();
                     }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                    className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
                   >
                     Duplicate
                   </button>
@@ -189,7 +199,7 @@ function QuoteRow({
                       onMarkSent();
                       onToggleMenu();
                     }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                    className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
                   >
                     Mark as sent
                   </button>
@@ -197,7 +207,7 @@ function QuoteRow({
               )}
             </span>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-[#68717D]">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-overline text-[#68717D]">
             <span>ID: {quote.jobId}</span>
             <span>•</span>
             <span className="truncate">{quote.customer}</span>
@@ -205,8 +215,8 @@ function QuoteRow({
         </div>
       </div>
 
-      <div className="flex sm:hidden items-center justify-between pt-1 border-t border-[#F0F2F5] text-[0.6875rem]">
-        <StatusBadge status={quote.status} />
+      <div className="flex sm:hidden items-center justify-between pt-1 border-t border-[#F0F2F5] text-overline">
+        <Status status={quote.status} />
         <div className="text-center">
           <strong className="block text-[0.8125rem] font-semibold text-[#20242A]">
             {quote.price}
@@ -236,26 +246,26 @@ function QuoteRow({
           <strong className="block truncate text-[0.8125rem] font-semibold text-[#20242A]">
             {quote.title}
           </strong>
-          <span className="mt-1 block text-[0.6875rem] text-[#68717D]">
+          <span className="mt-1 block text-overline text-[#68717D]">
             ID: {quote.jobId}
           </span>
-          <span className="mt-0.5 block truncate text-[0.6875rem] text-[#68717D]">
+          <span className="mt-0.5 block truncate text-overline text-[#68717D]">
             {quote.customer}
           </span>
         </span>
       </span>
       <span className="hidden sm:inline-flex">
-        <StatusBadge status={quote.status} />
+        <Status status={quote.status} />
       </span>
       <span className="hidden sm:block text-center">
         <strong className="block text-[0.8125rem] font-semibold text-[#20242A]">
           {quote.price}
         </strong>
-        <span className="mt-1 block text-[0.6875rem] text-[#68717D]">
+        <span className="mt-1 block text-overline text-[#68717D]">
           {quote.hours}
         </span>
       </span>
-      <span className="hidden sm:block text-right text-[0.6875rem] leading-5 text-[#68717D]">
+      <span className="hidden sm:block text-right text-overline leading-5 text-[#68717D]">
         <span className="block">{quote.date}</span>
         <span className="block">{quote.time}</span>
       </span>
@@ -281,7 +291,7 @@ function QuoteRow({
                 onSelect();
                 onToggleMenu();
               }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+              className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
             >
               Open quote
             </button>
@@ -292,7 +302,7 @@ function QuoteRow({
                 onDuplicate();
                 onToggleMenu();
               }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+              className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
             >
               Duplicate
             </button>
@@ -303,7 +313,7 @@ function QuoteRow({
                 onMarkSent();
                 onToggleMenu();
               }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+              className="w-full rounded-md px-2 py-1.5 text-left text-overline hover:bg-[#F5F7F9]"
             >
               Mark as sent
             </button>
@@ -369,7 +379,7 @@ function EditorFooter({
       <button
         type="button"
         onClick={onCancel}
-        className="h-7 rounded-md border border-[#DFE3E8] px-3 text-[0.6875rem] font-semibold text-[#4E5661] hover:bg-[#F5F7F9]"
+        className="h-7 rounded-md border border-[#DFE3E8] px-3 text-overline font-semibold text-[#4E5661] hover:bg-[#F5F7F9]"
       >
         Cancel
       </button>
@@ -377,7 +387,7 @@ function EditorFooter({
         type="button"
         onClick={onSave}
         disabled={saveDisabled}
-        className="h-7 rounded-md bg-[#FF4F12] px-3 text-[0.6875rem] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-7 rounded-md bg-[#FF4F12] px-3 text-overline font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         Save
       </button>
@@ -560,7 +570,7 @@ function MaterialsEditor({
       <button
         type="button"
         onClick={addRow}
-        className="flex items-center gap-1.5 text-[0.6875rem] font-semibold text-[#FF5A1F]"
+        className="flex items-center gap-1.5 text-overline font-semibold text-[#FF5A1F]"
       >
         <Plus className="size-3.5" /> Add material
       </button>
@@ -633,7 +643,7 @@ function PricingEditor({
   );
 }
 
-function QuoteActions({
+export function QuoteActions({
   onCopy,
   onExport,
   onMarkSent,
@@ -651,21 +661,21 @@ function QuoteActions({
         <button
           type="button"
           onClick={onExport}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md bg-[#FF4F12] text-[0.6875rem] font-semibold text-white transition hover:bg-[#e0450f]"
+          className="cursor-pointer flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md bg-[#FF4F12] text-overline font-semibold text-white transition hover:bg-[#e0450f]"
         >
           <FileDown className="size-3.5" /> Export PDF
         </button>
         <button
           type="button"
           onClick={onCopy}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
+          className="cursor-pointer flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Copy className="size-3.5" /> Copy Quote
         </button>
         <button
           type="button"
           onClick={onMarkSent}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
+          className="cursor-pointer flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Send className="size-3.5" /> Mark as Sent
         </button>
@@ -673,7 +683,7 @@ function QuoteActions({
           type="button"
           onClick={() => setMoreOpen((current) => !current)}
           aria-expanded={moreOpen}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
+          className="cursor-pointer flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-overline font-semibold transition hover:bg-neutral-50"
         >
           <Ellipsis className="size-3.5" /> More Actions
         </button>
@@ -687,7 +697,7 @@ function QuoteActions({
   );
 }
 
-function QuoteHealth() {
+export function QuoteHealth() {
   const items = [
     'Scope defined',
     'Labour estimated',
@@ -722,7 +732,7 @@ function QuoteHealth() {
   );
 }
 
-function JobDetails({ quote }: { quote: QuoteRecord }) {
+export function JobDetails({ quote }: { quote: QuoteRecord }) {
   const images = [
     '/images/LandingPageImages/mKkLAF31DUtBRHKXlDoILV9RDc.jpg',
     '/images/LandingPageImages/lSZuKptayJeB4Xcw10qjE7IisQw.png',
@@ -761,7 +771,7 @@ function JobDetails({ quote }: { quote: QuoteRecord }) {
               className="object-cover"
             />
             {index === 2 && (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-[0.6875rem] font-semibold text-white">
+              <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-overline font-semibold text-white">
                 +2
               </span>
             )}
@@ -769,6 +779,475 @@ function JobDetails({ quote }: { quote: QuoteRecord }) {
         ))}
       </div>
     </div>
+  );
+}
+
+export function PreDefineStructureQuotePreview({
+  editingSection,
+  toggleSection,
+  closeEditor,
+  saveSection,
+  sections,
+}: {
+  editingSection: number | null;
+  toggleSection: (section: number) => void;
+  closeEditor: () => void;
+  saveSection: (patch: Partial<QuoteSections>, message: string) => void;
+  sections: QuoteSections;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#E8EAED] bg-white">
+      <div className="border-b border-[#E8EAED] p-3">
+        <DetailHeading
+          number={1}
+          editing={editingSection === 1}
+          onEdit={() => toggleSection(1)}
+        >
+          Job Scope
+        </DetailHeading>
+        {editingSection === 1 ? (
+          <TextSectionEditor
+            label="Job scope"
+            value={sections.jobScope}
+            onCancel={closeEditor}
+            onSave={(jobScope) =>
+              saveSection({ jobScope }, 'Job scope updated.')
+            }
+          />
+        ) : (
+          <p className="mt-2 text-overline leading-[1.45] text-[#4E5661]">
+            {sections.jobScope}
+          </p>
+        )}
+      </div>
+
+      <div className="border-b border-[#E8EAED] p-3">
+        <DetailHeading
+          number={2}
+          editing={editingSection === 2}
+          onEdit={() => toggleSection(2)}
+        >
+          Labour Estimate
+        </DetailHeading>
+        {editingSection === 2 ? (
+          <LabourEditor
+            rate={sections.labourRate}
+            hours={sections.labourHours}
+            cost={sections.labourCost}
+            onCancel={closeEditor}
+            onSave={({ rate, hours, cost }) =>
+              saveSection(
+                {
+                  labourRate: rate,
+                  labourHours: hours,
+                  labourCost: cost,
+                },
+                'Labour estimate updated.',
+              )
+            }
+          />
+        ) : (
+          <div className="mt-2 flex items-center justify-between text-overline">
+            <span>{sections.labourRate}</span>
+            <span className="text-right">
+              <strong className="block text-[#2FAE54]">
+                {sections.labourHours}
+              </strong>
+              <span className="mt-1 block font-semibold">
+                {sections.labourCost}
+              </span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="border-b border-[#E8EAED] p-3">
+        <DetailHeading
+          number={3}
+          editing={editingSection === 3}
+          onEdit={() => toggleSection(3)}
+        >
+          Materials
+        </DetailHeading>
+        {editingSection === 3 ? (
+          <MaterialsEditor
+            materials={sections.materials}
+            total={sections.materialsTotal}
+            onCancel={closeEditor}
+            onSave={(materials, materialsTotal) =>
+              saveSection({ materials, materialsTotal }, 'Materials updated.')
+            }
+          />
+        ) : (
+          <>
+            <div className="mt-2 space-y-2">
+              {sections.materials.map((material) => (
+                <div
+                  key={material.id}
+                  className="flex items-center justify-between text-overline"
+                >
+                  <span className="flex items-center gap-2 text-[#4E5661]">
+                    <span className="grid size-3 grid-cols-2 gap-px">
+                      <i className="rounded-[1px] bg-[#8A929D]" />
+                      <i className="rounded-[1px] bg-[#8A929D]" />
+                      <i className="rounded-[1px] bg-[#8A929D]" />
+                      <i className="rounded-[1px] bg-[#8A929D]" />
+                    </span>
+                    {material.name}
+                  </span>
+                  <strong>{material.price}</strong>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-[#EEF0F2] pt-3 text-overline font-semibold">
+              <span>Total Materials</span>
+              <span className="text-[#2FAE54]">{sections.materialsTotal}</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="border-b border-[#E8EAED] p-3">
+        <DetailHeading
+          number={4}
+          editing={editingSection === 4}
+          onEdit={() => toggleSection(4)}
+        >
+          Pricing Summary
+        </DetailHeading>
+        {editingSection === 4 ? (
+          <PricingEditor
+            rows={sections.pricingRows}
+            total={sections.pricingTotal}
+            onCancel={closeEditor}
+            onSave={(pricingRows, pricingTotal) =>
+              saveSection(
+                { pricingRows, pricingTotal },
+                'Pricing summary updated.',
+              )
+            }
+          />
+        ) : (
+          <div className="mt-2 space-y-1.5 text-overline">
+            {sections.pricingRows.map((row) => (
+              <div key={row.label} className="flex justify-between">
+                <span>{row.label}</span>
+                <strong>{row.value}</strong>
+              </div>
+            ))}
+            <div className="flex justify-between pt-1 font-semibold text-[#2FAE54]">
+              <span>Total (inc. GST)</span>
+              <span>{sections.pricingTotal}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="p-3">
+        <DetailHeading
+          number={5}
+          editing={editingSection === 5}
+          onEdit={() => toggleSection(5)}
+        >
+          Customer Message
+        </DetailHeading>
+        {editingSection === 5 ? (
+          <TextSectionEditor
+            label="Customer message"
+            value={sections.customerMessage}
+            onCancel={closeEditor}
+            onSave={(customerMessage) =>
+              saveSection({ customerMessage }, 'Customer message updated.')
+            }
+          />
+        ) : (
+          <p className="mt-2 whitespace-pre-line text-overline leading-[1.55] text-[#4E5661]">
+            {sections.customerMessage}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function QuotePreview({
+  ref,
+  editingSection,
+  toggleSection,
+  closeEditor,
+  saveSection,
+  sections,
+  job,
+  style,
+}: {
+  ref: RefObject<HTMLDivElement | null>;
+  style?: MarkdownTemplate;
+  editingSection?: number | null;
+  toggleSection?: (section: number) => void;
+  closeEditor?: () => void;
+  saveSection?: (patch: Partial<QuoteSections>, message: string) => void;
+  sections?: QuoteSections;
+  job?: {
+    title: string;
+    quote: QuoteType;
+    changeQuoteStatus: (status: QuoteStatus) => void;
+    changeQuote: ({ prev, value }: { prev: string; value: string }) => void;
+  };
+}) {
+  const { action, printAble } = usePage();
+  const [editable, setEditable] = useState(false);
+
+  const modes = useMemo(
+    () => [
+      { label: 'Edit', value: 'edit' },
+      { label: 'Preview', value: 'preview' },
+    ],
+    [],
+  );
+  const [mode, setMode] = useState<{ label: string; value: string }>(
+    modes.filter((mode) => mode.value === 'preview')[0],
+  );
+
+  const changeMode = useCallback(async () => {
+    const currentIndex = modes.findIndex((m) => m.value === mode.value);
+    setMode(modes[currentIndex === 0 ? currentIndex + 1 : currentIndex - 1]);
+  }, [modes, mode.value]);
+
+  const modeChangeHandler = async (mode: string) => {
+    switch (mode) {
+      case 'edit':
+        await changeMode();
+        setEditable(true);
+        break;
+      case 'preview':
+        await changeMode();
+        setEditable(false);
+        break;
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyDown = async (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'e') {
+        event.preventDefault();
+        if (mode) {
+          await changeMode();
+          setEditable((prev) => !prev);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mode, modes, changeMode]);
+
+  if (sections === undefined && job && style) {
+    return (
+      <div className="flex h-full pb-25 min-h-0 w-full flex-1 flex-col gap-3 scrollbar-thumb-neutral-200/10 scroll-smooth scrollbar-none overflow-y-scroll rounded-xl border border-[#E8EAED] bg-white p-3">
+        <div className="h-fit flex flex-col gap-1 rounded-xl border border-[#E8EAED] bg-white p-3">
+          <div className="flex flex-row-reverse justify-between">
+            <div className="flex flex-col items-end">
+              <SelectInput
+                className="w-fit border-none shadow-none text-[0.625rem]"
+                onChange={modeChangeHandler}
+                items={modes}
+                value={mode}
+                defaultValue="preview"
+              />
+              {job.quote.status && (
+                <StatusSelector
+                  className="text-xs font-semibold"
+                  {...{
+                    options: [
+                      { label: 'DRAFT', value: 'DRAFT' },
+                      { label: 'APPROVED', value: 'APPROVED' },
+                      { label: 'SENT', value: 'SENT' },
+                      { label: 'ACCEPTED', value: 'ACCEPTED' },
+                      { label: 'READY', value: 'READY' },
+                      { label: 'VIEWED', value: 'VIEWED' },
+                      { label: 'EXPIRED', value: 'EXPIRED' },
+                      { label: 'REJECTED', value: 'REJECTED' },
+                    ],
+                    quote: job.quote,
+                    onChange: (value) =>
+                      job.changeQuoteStatus(value as QuoteStatus),
+                  }}
+                />
+              )}
+            </div>
+            <div className="flex items-center gap-0 w-fit lg:hidden">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="w-fit p-px cursor-pointer"
+                    onClick={() =>
+                      action.onExport({
+                        ref: printAble.ref,
+                        title: job.title,
+                      })
+                    }
+                  >
+                    <Icon name="FileDown" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="bg-white shadow">
+                  Export PDF
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="w-fit p-px cursor-pointer"
+                    onClick={() => action.onCopy()}
+                  >
+                    <Icon name="Copy" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="bg-white shadow">
+                  Copy Quote
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="w-fit p-px cursor-pointer"
+                    onClick={() => action.onMarkSent()}
+                  >
+                    <Icon name="Send" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="bg-white shadow">
+                  Mark as Sent
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button className="w-fit p-px cursor-pointer">
+                    <Icon name="Ellipsis" />
+                  </Button>
+                </TooltipTrigger>
+
+                <TooltipContent className="bg-white shadow">
+                  More Actions
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
+          <div ref={ref} className="print-document">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={getMarkdownComponents({
+                editable,
+                onSave: job.changeQuote,
+                style,
+              })}
+            >
+              {job.quote.content}
+            </ReactMarkdown>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    editingSection === null &&
+    toggleSection &&
+    closeEditor &&
+    saveSection &&
+    sections && (
+      <PreDefineStructureQuotePreview
+        {...{
+          editingSection,
+          toggleSection,
+          closeEditor,
+          saveSection,
+          sections,
+        }}
+      />
+    )
+  );
+}
+
+export function RecentTemplate({
+  template,
+  onChange,
+}: {
+  onChange: ({ id, name }: { id: string; name: TemplateMeta['name'] }) => void;
+  template: typeof TEMPLATE;
+}) {
+  const changeHandler = (value: string) => {
+    const selected: Template = Object.values(template).filter(
+      (temp) => temp.id === value,
+    )[0];
+    onChange({ name: selected.meta.name, id: selected.id });
+  };
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#E8EAED] bg-white p-3">
+      <h3 className="mb-3 text-[0.8125rem] font-semibold">Recent Templetes</h3>
+      <RadioGroup
+        onValueChange={changeHandler}
+        defaultValue={'basic-template-001'}
+        className="flex flex-wrap justify-between"
+      >
+        {Object.values(template)
+          .splice(0, 3)
+          .map(({ id, meta }) => (
+            <div
+              key={id}
+              className="shadow rounded-sm overflow-hidden hover:bg-blue-300/50 w-10 h-10 flex items-center gap-3"
+            >
+              <RadioGroupItem value={id} id={id} className="hidden" />
+
+              <Label htmlFor={id} className="text-[0.5rem] flex flex-col">
+                <div className="w-full h-full">
+                  <Image
+                    width={500}
+                    height={500}
+                    src={meta.img}
+                    alt={`${meta.name} Template`}
+                    className="w-full h-full"
+                  />
+                </div>
+
+                <span>{meta.name}</span>
+              </Label>
+            </div>
+          ))}
+        <Link
+          href="/dashboard/template"
+          className="shadow rounded-sm overflow-hidden hover:bg-blue-300/50 w-10 h-10 flex justify-center items-center gap-3"
+        >
+          <span className="text-overline">More</span>
+        </Link>
+      </RadioGroup>
+    </div>
+  );
+}
+
+export function ActionAndStatsSidebar({
+  onCopy,
+  onExport,
+  onMarkSent,
+  quote,
+  className,
+}: {
+  onCopy: () => void;
+  onExport: () => void;
+  onMarkSent: () => void;
+  quote?: QuoteRecord;
+  className?: string;
+}) {
+  return (
+    <aside className={cn('flex flex-col space-y-3', className)}>
+      <QuoteActions {...{ onCopy, onExport, onMarkSent }} />
+      <QuoteHealth />
+      {quote && <JobDetails quote={quote} />}
+    </aside>
   );
 }
 
@@ -793,6 +1272,7 @@ function QuoteDetails({
   sections: QuoteSections;
   onUpdateSections: (patch: Partial<QuoteSections>) => void;
 }) {
+  const ref = useRef(null);
   const [isEditingName, setIsEditingName] = useState(false);
   const [name, setName] = useState(quote.title);
   const [activeDetailTab, setActiveDetailTab] = useState('Summary');
@@ -800,6 +1280,7 @@ function QuoteDetails({
   const [editingSection, setEditingSection] = useState<number | null>(null);
   const topMenuRef = useRef<HTMLDivElement>(null);
   const hasUnsavedChanges = name.trim() !== quote.title;
+  const [quoteData, setQuote] = useState(quote);
 
   const toggleSection = (section: number) =>
     setEditingSection((current) => (current === section ? null : section));
@@ -809,6 +1290,10 @@ function QuoteDetails({
     setEditingSection(null);
     toast.success(message);
   };
+
+  useEffect(() => {
+    // quoteService.getQuote(quote.id).then(() => {});
+  }, [quote.id]);
 
   useEffect(() => {
     const closeTopMenu = (event: MouseEvent) => {
@@ -827,7 +1312,7 @@ function QuoteDetails({
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[0.6875rem] font-semibold text-[#FF5A1F] hover:bg-[#FFF5F0] min-[1200px]:text-[#4E5661] min-[1200px]:font-medium min-[1200px]:hover:bg-transparent"
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-overline font-semibold text-[#FF5A1F] hover:bg-[#FFF5F0] min-[1200px]:text-[#4E5661] min-[1200px]:font-medium min-[1200px]:hover:bg-transparent"
         >
           <ArrowLeft className="size-3.5" /> Back to quotes
         </button>
@@ -835,7 +1320,7 @@ function QuoteDetails({
           <button
             type="button"
             onClick={onDuplicate}
-            className="flex h-8 items-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] px-2.5 sm:px-3 text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
+            className="flex h-8 items-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] px-2.5 sm:px-3 text-overline font-semibold transition hover:bg-neutral-50"
           >
             <Layers className="size-3.5" />
             <span className="hidden sm:inline">Duplicate</span>
@@ -856,7 +1341,7 @@ function QuoteDetails({
                   onCopy();
                   setTopMenuOpen(false);
                 }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                className="w-full rounded-md px-3 py-2 text-left text-overline hover:bg-[#F5F7F9]"
               >
                 Copy quote
               </button>
@@ -866,7 +1351,7 @@ function QuoteDetails({
                   onExport();
                   setTopMenuOpen(false);
                 }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                className="w-full rounded-md px-3 py-2 text-left text-overline hover:bg-[#F5F7F9]"
               >
                 Export quote
               </button>
@@ -876,7 +1361,7 @@ function QuoteDetails({
                   onMarkSent();
                   setTopMenuOpen(false);
                 }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
+                className="w-full rounded-md px-3 py-2 text-left text-overline hover:bg-[#F5F7F9]"
               >
                 Mark as sent
               </button>
@@ -917,7 +1402,7 @@ function QuoteDetails({
                   <Pencil className="size-3.5" />
                 </button>
               </div>
-              <p className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.6875rem] text-[#68717D]">
+              <p className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-overline text-[#68717D]">
                 <span>Job ID: {quote.jobId}</span>
                 <span className="hidden sm:inline h-3 w-px bg-[#D9DDE2]" />
                 <span>Created: Today, 10:24 AM</span>
@@ -934,17 +1419,36 @@ function QuoteDetails({
                     setIsEditingName(false);
                   }}
                   disabled={!name.trim()}
-                  className="rounded-md bg-[#FF4F12] px-3 py-1.5 sm:py-2 text-[0.6875rem] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md bg-[#FF4F12] px-3 py-1.5 sm:py-2 text-overline font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Save updates
                 </button>
               )}
-              <button className="rounded-md bg-[#E7F8EB] px-3 py-1.5 sm:py-2 text-[0.6875rem] font-semibold text-[#36A657]">
-                {quote.status}⌄
-              </button>
+              <StatusSelector
+                className="text-xs font-semibold"
+                {...{
+                  options: [
+                    { label: 'DRAFT', value: 'DRAFT' },
+                    { label: 'APPROVED', value: 'APPROVED' },
+                    { label: 'SENT', value: 'SENT' },
+                    { label: 'ACCEPTED', value: 'ACCEPTED' },
+                    { label: 'READY', value: 'READY' },
+                    { label: 'VIEWED', value: 'VIEWED' },
+                    { label: 'EXPIRED', value: 'EXPIRED' },
+                    { label: 'REJECTED', value: 'REJECTED' },
+                  ],
+                  quote: { status: quoteData.status },
+                  onChange: (value: string) => {
+                    setQuote((prev) => ({
+                      ...prev,
+                      status: value as QuoteStatus,
+                    }));
+                  },
+                }}
+              />
             </div>
           </div>
-          <div className="mt-3 sm:mt-5 flex gap-5 sm:gap-8 overflow-x-auto scrollbar-none text-[0.6875rem] font-medium text-[#5F6772]">
+          <div className="mt-3 sm:mt-5 flex gap-5 sm:gap-8 overflow-x-auto scrollbar-none text-overline font-medium text-[#5F6772]">
             {['Summary', 'Versions (2)', 'Activity', 'Details'].map((tab) => (
               <button
                 key={tab}
@@ -965,191 +1469,20 @@ function QuoteDetails({
 
         {activeDetailTab === 'Summary' ? (
           <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_10.5rem] xl:grid-cols-[minmax(0,1fr)_11.5rem] gap-3 p-2.5 sm:p-3">
-            <div className="overflow-hidden rounded-xl border border-[#E8EAED] bg-white">
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={1}
-                  editing={editingSection === 1}
-                  onEdit={() => toggleSection(1)}
-                >
-                  Job Scope
-                </DetailHeading>
-                {editingSection === 1 ? (
-                  <TextSectionEditor
-                    label="Job scope"
-                    value={sections.jobScope}
-                    onCancel={closeEditor}
-                    onSave={(jobScope) =>
-                      saveSection({ jobScope }, 'Job scope updated.')
-                    }
-                  />
-                ) : (
-                  <p className="mt-2 text-[0.6875rem] leading-[1.45] text-[#4E5661]">
-                    {sections.jobScope}
-                  </p>
-                )}
-              </div>
+            <QuotePreview
+              ref={ref}
+              {...{
+                editingSection,
+                toggleSection,
+                closeEditor,
+                saveSection,
+                sections,
+              }}
+            />
 
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={2}
-                  editing={editingSection === 2}
-                  onEdit={() => toggleSection(2)}
-                >
-                  Labour Estimate
-                </DetailHeading>
-                {editingSection === 2 ? (
-                  <LabourEditor
-                    rate={sections.labourRate}
-                    hours={sections.labourHours}
-                    cost={sections.labourCost}
-                    onCancel={closeEditor}
-                    onSave={({ rate, hours, cost }) =>
-                      saveSection(
-                        {
-                          labourRate: rate,
-                          labourHours: hours,
-                          labourCost: cost,
-                        },
-                        'Labour estimate updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <div className="mt-2 flex items-center justify-between text-[0.6875rem]">
-                    <span>{sections.labourRate}</span>
-                    <span className="text-right">
-                      <strong className="block text-[#2FAE54]">
-                        {sections.labourHours}
-                      </strong>
-                      <span className="mt-1 block font-semibold">
-                        {sections.labourCost}
-                      </span>
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={3}
-                  editing={editingSection === 3}
-                  onEdit={() => toggleSection(3)}
-                >
-                  Materials
-                </DetailHeading>
-                {editingSection === 3 ? (
-                  <MaterialsEditor
-                    materials={sections.materials}
-                    total={sections.materialsTotal}
-                    onCancel={closeEditor}
-                    onSave={(materials, materialsTotal) =>
-                      saveSection(
-                        { materials, materialsTotal },
-                        'Materials updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <>
-                    <div className="mt-2 space-y-2">
-                      {sections.materials.map((material) => (
-                        <div
-                          key={material.id}
-                          className="flex items-center justify-between text-[0.6875rem]"
-                        >
-                          <span className="flex items-center gap-2 text-[#4E5661]">
-                            <span className="grid size-3 grid-cols-2 gap-px">
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                            </span>
-                            {material.name}
-                          </span>
-                          <strong>{material.price}</strong>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[#EEF0F2] pt-3 text-[0.6875rem] font-semibold">
-                      <span>Total Materials</span>
-                      <span className="text-[#2FAE54]">
-                        {sections.materialsTotal}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={4}
-                  editing={editingSection === 4}
-                  onEdit={() => toggleSection(4)}
-                >
-                  Pricing Summary
-                </DetailHeading>
-                {editingSection === 4 ? (
-                  <PricingEditor
-                    rows={sections.pricingRows}
-                    total={sections.pricingTotal}
-                    onCancel={closeEditor}
-                    onSave={(pricingRows, pricingTotal) =>
-                      saveSection(
-                        { pricingRows, pricingTotal },
-                        'Pricing summary updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <div className="mt-2 space-y-1.5 text-[0.6875rem]">
-                    {sections.pricingRows.map((row) => (
-                      <div key={row.label} className="flex justify-between">
-                        <span>{row.label}</span>
-                        <strong>{row.value}</strong>
-                      </div>
-                    ))}
-                    <div className="flex justify-between pt-1 font-semibold text-[#2FAE54]">
-                      <span>Total (inc. GST)</span>
-                      <span>{sections.pricingTotal}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-3">
-                <DetailHeading
-                  number={5}
-                  editing={editingSection === 5}
-                  onEdit={() => toggleSection(5)}
-                >
-                  Customer Message
-                </DetailHeading>
-                {editingSection === 5 ? (
-                  <TextSectionEditor
-                    label="Customer message"
-                    value={sections.customerMessage}
-                    onCancel={closeEditor}
-                    onSave={(customerMessage) =>
-                      saveSection(
-                        { customerMessage },
-                        'Customer message updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <p className="mt-2 whitespace-pre-line text-[0.6875rem] leading-[1.55] text-[#4E5661]">
-                    {sections.customerMessage}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <aside className="space-y-3">
-              <QuoteActions {...{ onCopy, onExport, onMarkSent }} />
-              <QuoteHealth />
-              <JobDetails quote={quote} />
-            </aside>
+            <ActionAndStatsSidebar
+              {...{ onCopy, onExport, onMarkSent, quote }}
+            />
           </div>
         ) : (
           <div className="flex min-h-60 items-center justify-center p-6">
@@ -1186,6 +1519,20 @@ export default function QuotesPage() {
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const isLargeScreenRef = useRef(false);
+  const { setPageInfo } = usePage();
+
+  useEffect(() => {
+    const newData = {
+      ...{
+        ...HEADER,
+      },
+    };
+    setPageInfo(newData);
+    return () =>
+      setPageInfo({
+        ...HEADER,
+      });
+  }, [setPageInfo]);
 
   useEffect(() => {
     const checkScreen = () => {
@@ -1255,30 +1602,16 @@ export default function QuotesPage() {
     }));
   };
 
-  const markSelectedQuoteAsSent = () => {
-    if (!selectedQuote || selectedQuote.status === 'Sent') {
-      toast.info('This quote is already marked as sent.');
-      return;
-    }
-
-    setQuotes((current) =>
-      current.map((quote) =>
-        quote.id === selectedQuote.id ? { ...quote, status: 'Sent' } : quote,
-      ),
-    );
-    toast.success('Quote marked as sent.');
-  };
-
   const markQuoteAsSent = (id: string) => {
     const quote = quotes.find((item) => item.id === id);
-    if (!quote || quote.status === 'Sent') {
+    if (!quote || quote.status === 'SENT') {
       toast.info('This quote is already marked as sent.');
       return;
     }
 
     setQuotes((current) =>
       current.map((item) =>
-        item.id === id ? { ...item, status: 'Sent' } : item,
+        item.id === id ? { ...item, status: 'SENT' } : item,
       ),
     );
     toast.success('Quote marked as sent.');
@@ -1290,7 +1623,7 @@ export default function QuotesPage() {
       id: generateQuoteCopyId(quote.id),
       jobId: `${quote.jobId}-COPY`,
       title: `Copy of ${quote.title}`,
-      status: 'Draft',
+      status: 'DRAFT',
       date: 'Today',
       time: 'Now',
     };
@@ -1330,24 +1663,6 @@ export default function QuotesPage() {
     setPage(1);
   };
 
-  const copySelectedQuote = async () => {
-    if (!selectedQuote) return;
-
-    const summary = `${selectedQuote.title} (${selectedQuote.jobId}) — ${selectedQuote.price}`;
-    try {
-      await navigator.clipboard.writeText(summary);
-      toast.success('Quote summary copied.');
-    } catch {
-      toast.info('Copy is only available in a secure browser context.');
-    }
-  };
-
-  const exportSelectedQuote = () => {
-    toast.info(
-      'PDF export will be connected when quotes are stored in the backend.',
-    );
-  };
-
   return (
     <div
       className={cn(
@@ -1376,7 +1691,7 @@ export default function QuotesPage() {
                   setPage(1);
                 }}
                 className={cn(
-                  'flex h-11 sm:h-12 shrink-0 items-center gap-1.5 sm:gap-2 border-b-2 px-1 text-[0.6875rem] font-semibold',
+                  'flex h-11 sm:h-12 shrink-0 items-center gap-1.5 sm:gap-2 border-b-2 px-1 text-overline font-semibold',
                   activeTab === tab.label
                     ? 'border-[#FF5A1F] text-[#FF5A1F]'
                     : 'border-transparent text-[#4E5661]',
@@ -1404,7 +1719,7 @@ export default function QuotesPage() {
                   setPage(1);
                 }}
                 placeholder="Search quotes..."
-                className="min-w-0 flex-1 bg-transparent text-[0.6875rem] outline-none placeholder:text-[#9299A3]"
+                className="min-w-0 flex-1 bg-transparent text-overline outline-none placeholder:text-[#9299A3]"
               />
             </label>
             <button
@@ -1412,7 +1727,7 @@ export default function QuotesPage() {
               onClick={() => setShowFilters((current) => !current)}
               aria-expanded={showFilters}
               className={cn(
-                'flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#DFE3E8] px-3 text-[0.6875rem] font-semibold transition-colors',
+                'flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#DFE3E8] px-3 text-overline font-semibold transition-colors',
                 showFilters
                   ? 'bg-[#FFF1EA] border-[#FF8B5B] text-[#FF5A1F]'
                   : 'bg-white text-[#4E5661]',
@@ -1435,7 +1750,7 @@ export default function QuotesPage() {
                 setStatus(event.target.value);
                 setPage(1);
               }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
+              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-overline font-medium outline-none"
             >
               <option>All Status</option>
               <option>Draft</option>
@@ -1449,7 +1764,7 @@ export default function QuotesPage() {
                 setQuoteType(event.target.value);
                 setPage(1);
               }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
+              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-overline font-medium outline-none"
             >
               <option>All Types</option>
               <option>Bathroom</option>
@@ -1462,7 +1777,7 @@ export default function QuotesPage() {
                 setSortOrder(event.target.value);
                 setPage(1);
               }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
+              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-overline font-medium outline-none"
             >
               <option>Date: Newest</option>
               <option>Date: Oldest</option>
@@ -1470,7 +1785,7 @@ export default function QuotesPage() {
           </div>
 
           {showFilters && (
-            <div className="flex w-full items-center justify-between rounded-md bg-[#F7F8FA] px-3 py-2 text-[0.6875rem] text-[#5F6772]">
+            <div className="flex w-full items-center justify-between rounded-md bg-[#F7F8FA] px-3 py-2 text-overline text-[#5F6772]">
               <span>Use search, status, type, and date to refine quotes.</span>
               <button
                 type="button"
@@ -1511,7 +1826,7 @@ export default function QuotesPage() {
           )}
         </div>
 
-        <footer className="flex shrink-0 flex-col sm:flex-row items-center justify-between gap-2 border-t border-[#E8EAED] px-3 sm:px-6 py-2.5 sm:py-0 h-auto sm:h-12 text-[0.6875rem] text-[#68717D]">
+        <footer className="flex shrink-0 flex-col sm:flex-row items-center justify-between gap-2 border-t border-[#E8EAED] px-3 sm:px-6 py-2.5 sm:py-0 h-auto sm:h-12 text-overline text-[#68717D]">
           <span className="text-center sm:text-left">
             Showing{' '}
             {visibleQuotes.length ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
@@ -1569,10 +1884,12 @@ export default function QuotesPage() {
           key={selectedQuote.id}
           quote={selectedQuote}
           onBack={() => setDetailOpen(false)}
-          onCopy={copySelectedQuote}
+          onCopy={() => copySelectedQuote({ selectedQuote })}
           onDuplicate={duplicateSelectedQuote}
           onExport={exportSelectedQuote}
-          onMarkSent={markSelectedQuoteAsSent}
+          onMarkSent={() =>
+            markSelectedQuoteAsSent({ selectedQuote, setQuotes })
+          }
           onUpdateName={updateSelectedQuoteName}
           sections={selectedSections}
           onUpdateSections={updateSelectedSections}

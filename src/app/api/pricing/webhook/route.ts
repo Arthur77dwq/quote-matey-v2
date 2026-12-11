@@ -73,7 +73,7 @@ export async function handlePaypalWebhook(event: PaypalWebhookEvent) {
     // //  Exhaustive check (VERY IMPORTANT)
     // default: {
     //   const _exhaustive: never = event;
-    //   console.log('Unhandled event:', _exhaustive);
+    //   logger.log('Unhandled event:', _exhaustive);
     // }
   }
 }

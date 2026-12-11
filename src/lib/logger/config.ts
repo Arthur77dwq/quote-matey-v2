@@ -15,7 +15,7 @@ interface LoggerConfig {
 export const loggerConfig: LoggerConfig[] = [
   {
     runtime: ['server', 'client'],
-    enabled: process.env.NODE_ENV === 'development',
+    enabled: ['development', 'test'].includes(process.env.NODE_ENV ?? ''),
     transport: () => new ConsoleTransport(),
   },
   {

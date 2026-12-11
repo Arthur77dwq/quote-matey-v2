@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { search } from '@/app/dashboard/actions/dashboardGlobalSearch';
 import { useAuth } from '@/context/AuthContext';
+import { usePage } from '@/context/PageContext';
 import { cn } from '@/lib/utils';
 import { SearchData } from '@/types/dashboard';
 
@@ -324,85 +325,57 @@ export function DashboardGlobalSearch({
   );
 }
 
-export function ChatNavbar() {
+export function Navbar() {
   const { user, logOut } = useAuth();
-  const pathname = usePathname();
-  const isQuotesPage = pathname === '/dashboard/quotes';
-  const isPlanPage = pathname === '/dashboard/plan';
-  const isAnalyticsPage = pathname === '/dashboard/analytics';
-  const hasPageHeader = isQuotesPage || isPlanPage || isAnalyticsPage;
+  const { pageInfo } = usePage();
 
   return (
-    <header
-      className={cn(
-        'flex shrink-0 items-center gap-3 sm:gap-5 bg-white/80 backdrop-blur-xl border-b border-neutral-300 border-border/50',
-        hasPageHeader
-          ? 'h-13 sm:h-16 md:h-20 px-3 sm:px-6'
-          : 'h-13 sm:h-15 py-2 sm:py-5 px-3 sm:px-5',
-      )}
-    >
-      {isQuotesPage && (
-        <div className="min-w-fit">
-          <h1 className="text-sm sm:text-[0.9375rem] font-semibold text-[#20242A]">
-            Quotes
-          </h1>
-          <p className="hidden md:block mt-0.5 text-[0.6875rem] text-[#68717D]">
-            View, manage and track all your quotes
-          </p>
-        </div>
-      )}
+    <header className="z-10 flex items-center justify-between py-5 h-15 bg-white/80 backdrop-blur-xl border-b border-neutral-500/20">
+      <div className="min-w-md flex items-center">
+        {pageInfo?.content?.active && (
+          <div className="flex items-center gap-2 w-fit">
+            {pageInfo.content.icon && pageInfo.content.icon.active && (
+              <Icon
+                name={pageInfo.content.icon.icon}
+                strokeWidth={pageInfo.content.icon.strokeWidth}
+                style={{
+                  stroke: pageInfo.content.icon.color,
+                }}
+              />
+            )}
+            <div className="flex flex-col justify-between pl-5">
+              {pageInfo.content.title.active && (
+                <p className="font-bold">{pageInfo.content.title.content}</p>
+              )}
+              {pageInfo.content.description.active && (
+                <p className="text-xs font-semibold text-neutral-500">
+                  {pageInfo.content.description.content}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
-      {isPlanPage && (
-        <div className="min-w-fit">
-          <h1 className="text-sm sm:text-[0.9375rem] font-semibold text-[#20242A]">
-            Plan & Billing
-          </h1>
-          <p className="hidden md:block mt-0.5 text-[0.6875rem] text-[#68717D]">
-            Manage your subscription, usage and billing details
-          </p>
-        </div>
-      )}
-
-      {isAnalyticsPage && (
-        <div className="min-w-fit flex items-center gap-2">
-          <Icon
-            name="ChartNoAxesColumn"
-            className="size-4 sm:size-4.5 text-[#4E5661]"
-          />
-          <h1 className="text-sm sm:text-[0.9375rem] font-semibold text-[#20242A]">
-            Analytics Overview
-          </h1>
-        </div>
-      )}
-
-      <div className="ml-auto flex items-center gap-2.5 sm:gap-5">
+      <div className="flex items-center justify-end gap-5 ">
         {/* Dashboard Global search */}
-        <DashboardGlobalSearch
-          className="w-80 hidden md:flex"
-          placeholder={
-            isQuotesPage
-              ? 'Search quotes, jobs, customers...'
-              : isPlanPage || isAnalyticsPage
-                ? 'Search quotes, jobs, templates...'
-                : undefined
-          }
-        />
+        <DashboardGlobalSearch className="w-80 hidden md:flex" />
         {/* Points */}
-        <span className="flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 w-fit h-8 sm:h-10 bg-white ring-1 ring-neutral-200 rounded-md">
+        <span className="flex items-center justify-between gap-2 px-3 w-fit h-10 bg-white ring-1 ring-neutral-200 p-1 rounded-md">
           <span className="w-fit h-full flex items-center justify-center">
             <Icon
               name="Bolt"
-              className="text-[#FF814C] size-4 sm:size-5"
+              className="text-[#FF814C] size-5"
               strokeWidth={4}
             />
           </span>
-          <span className="w-full h-full flex items-center justify-center text-[0.6875rem] sm:text-xs font-bold">
-            {hasPageHeader ? '568 pts' : '900 pts'}
+          <span className="w-full h-full flex items-center justify-center text-xs font-bold">
+            900 pts
           </span>
         </span>
 
-        {/* separator */}
-        <span className="h-8 sm:h-10 w-px rounded-full bg-neutral-300/60" />
+        {/* seperator */}
+        <span className="h-10 w-px rounded-full bg-neutral-300/60" />
         {/* profile */}
         {!!user && <AccountMenu user={user} logOut={logOut} />}
       </div>

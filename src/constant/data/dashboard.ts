@@ -120,6 +120,7 @@ export const DASHBOARD_DATA: DashboardData = {
             position: 'left',
             icon: 'ChartNoAxesColumn',
           },
+          access: ['admin'],
           highlight: {
             active: true,
             type: 'badge',

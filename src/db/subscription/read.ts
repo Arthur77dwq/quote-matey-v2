@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { SubscriptionStatus } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';

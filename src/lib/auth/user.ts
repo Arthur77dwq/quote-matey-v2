@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 
+import { logger } from '../logger';
 import { verify } from './verify';
 
 export async function getUserId(token?: string) {
@@ -14,7 +15,8 @@ export async function getUserId(token?: string) {
 
   try {
     return await verify(token);
-  } catch {
+  } catch (error) {
+    logger.error(`${error}`);
     throw new Error('Unauthorized');
   }
 }

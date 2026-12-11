@@ -81,7 +81,7 @@ export function AccountMenu({ user, logOut, className }: Props) {
               logOut();
               setShow(false);
             }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-red-50 transition group"
+            className="cursor-pointer w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-red-50 transition group"
           >
             <LogOutIcon
               size={16}

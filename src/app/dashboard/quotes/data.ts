@@ -1,4 +1,6 @@
-export type QuoteStatus = 'Draft' | 'Sent' | 'Accepted' | 'Open';
+import { QuoteStatus } from '@prisma/client';
+
+import { HeaderType } from '@/types/dashboard';
 
 export type QuoteRecord = {
   id: string;
@@ -31,7 +33,7 @@ export const QUOTES: QuoteRecord[] = [
     jobId: 'J-2024-0156',
     title: 'Bathroom renovation',
     customer: 'Sarah Johnson',
-    status: 'Draft',
+    status: 'DRAFT',
     price: '$4,250 – $4,950',
     hours: '12 – 16 hours',
     date: 'Today',
@@ -46,7 +48,7 @@ export const QUOTES: QuoteRecord[] = [
     jobId: 'J-2024-0155',
     title: 'Kitchen plumbing',
     customer: 'Mike Wilson',
-    status: 'Sent',
+    status: 'SENT',
     price: '$1,850 – $2,250',
     hours: '6 – 8 hours',
     date: 'Yesterday',
@@ -61,7 +63,7 @@ export const QUOTES: QuoteRecord[] = [
     jobId: 'J-2024-0154',
     title: 'Hot water system install',
     customer: 'Emma Thompson',
-    status: 'Accepted',
+    status: 'VIEWED',
     price: '$1,650 – $1,950',
     hours: '3 – 4 hours',
     date: '2 days ago',
@@ -76,7 +78,7 @@ export const QUOTES: QuoteRecord[] = [
     jobId: 'J-2024-0153',
     title: 'Burst pipe repair',
     customer: 'David Brown',
-    status: 'Open',
+    status: 'VIEWED',
     price: '$380 – $650',
     hours: '2 – 3 hours',
     date: '3 days ago',
@@ -91,7 +93,7 @@ export const QUOTES: QuoteRecord[] = [
     jobId: 'J-2024-0152',
     title: 'Toilet replacement',
     customer: 'Lisa Martinez',
-    status: 'Draft',
+    status: 'DRAFT',
     price: '$550 – $750',
     hours: '2 – 3 hours',
     date: '4 days ago',
@@ -106,7 +108,7 @@ export const QUOTES: QuoteRecord[] = [
     jobId: 'J-2024-0151',
     title: 'Outdoor tap install',
     customer: 'James Carter',
-    status: 'Sent',
+    status: 'SENT',
     price: '$280 – $380',
     hours: '1 – 2 hours',
     date: '5 days ago',
@@ -121,7 +123,7 @@ export const QUOTES: QuoteRecord[] = [
     jobId: 'J-2024-0150',
     title: 'Shower leak fix',
     customer: 'Rebecca Lee',
-    status: 'Draft',
+    status: 'DRAFT',
     price: '$450 – $650',
     hours: '2 – 3 hours',
     date: '1 week ago',
@@ -136,7 +138,7 @@ export const QUOTES: QuoteRecord[] = [
     jobId: 'J-2024-0149',
     title: 'Vanity installation',
     customer: 'Chris Anderson',
-    status: 'Open',
+    status: 'VIEWED',
     price: '$750 – $1,100',
     hours: '3 – 4 hours',
     date: '1 week ago',
@@ -156,3 +158,17 @@ export const MATERIALS = [
   ['Plumbing Fixtures & Fittings', '$350 – $500'],
   ['Waterproofing Materials', '$200 – $300'],
 ] as const;
+
+export const HEADER: HeaderType = {
+  content: {
+    active: true,
+    title: {
+      active: true,
+      content: 'Quotes',
+    },
+    description: {
+      active: true,
+      content: 'View, manage and track all your quotes',
+    },
+  },
+};

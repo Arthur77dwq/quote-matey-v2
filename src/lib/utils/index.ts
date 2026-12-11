@@ -79,3 +79,49 @@ export const shortNumber = (x: number) =>
     notation: 'compact',
     maximumFractionDigits: 1,
   }).format(x);
+
+export function getTimeDifference(date: string): string {
+  const diff = Date.now() - new Date(date).getTime();
+
+  if (diff < 0) return 'Just now';
+
+  const seconds = Math.floor(diff / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (days > 0) return `${days} days ago`;
+  if (hours > 0) return `${hours} hours ago`;
+  if (minutes > 0) return `${minutes} minutes ago`;
+
+  return 'Just now';
+}
+
+export const formatCreatedAt = (dateString: string) => {
+  const date = new Date(dateString);
+  const now = new Date();
+
+  const isToday = date.toDateString() === now.toDateString();
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+
+  const isYesterday = date.toDateString() === yesterday.toDateString();
+
+  const dateLabel = isToday
+    ? 'today'
+    : isYesterday
+      ? 'yesterday'
+      : date.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        });
+
+  const timeLabel = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+  return `Created on ${dateLabel} at ${timeLabel}`;
+};
