@@ -15,7 +15,7 @@ const ENV_FILE = '.env.production.local';
 const VERCEL_PROJECT_FILE = '.vercel/project.json';
 
 const REQUIRED_ENV = [
-  'FIREBASE_PROJECT_ID',
+  'NEXT_PUBLIC_FIREBASE_PROJECT_ID',
   'FIREBASE_CLIENT_EMAIL',
   'FIREBASE_PRIVATE_KEY',
 ] as const;
