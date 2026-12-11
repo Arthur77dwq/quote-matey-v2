@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import {
   createContext,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -24,7 +25,7 @@ import { removeAuthCookie, setAuthCookie } from '@/app/actions/auth';
 import { getFirebaseAuth, getGoogleProvider } from '@/config/firebase';
 import { apiJson } from '@/lib/api';
 import { getFirebaseErrorMessage } from '@/lib/errors/firebase-error';
-import { AuthContextType, User } from '@/types/global';
+import { AuthContextType, User, UserRole } from '@/types/global';
 import { Subscription } from '@/types/subscription';
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -46,51 +47,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     message: 'Auth not initialized',
   };
 
-  async function handleAuthStateChange(firebaseUser: FirebaseUser | null) {
-    try {
-      if (!firebaseUser) {
-        setUser(null);
-        await removeAuthCookie();
-        return;
-      }
-
-      const token = await firebaseUser.getIdToken();
-      await setAuthCookie(token);
-
-      // Default user state
-      let subscription: { result: Subscription[] } | null = null;
+  const handleAuthStateChange = useCallback(
+    async (firebaseUser: FirebaseUser | null) => {
       try {
-        subscription = await await apiJson('/api/user', {
-          method: 'POST',
-          token,
-        });
+        if (!firebaseUser) {
+          setUser(null);
+          await removeAuthCookie();
+          return;
+        }
+
+        const token = await firebaseUser.getIdToken();
+        const tokenResult = await firebaseUser.getIdTokenResult();
+        await setAuthCookie(token);
+
+        // Default user state
+        let subscription: { result: Subscription[] } | null = null;
+        try {
+          subscription = await await apiJson('/api/user', {
+            method: 'POST',
+            token,
+          });
+        } catch {
+          // Intentionally ignored
+        } finally {
+          const userRole: UserRole =
+            tokenResult.claims.role === 'admin' ||
+            tokenResult.claims.role === 'moderator' ||
+            tokenResult.claims.role === 'user'
+              ? tokenResult.claims.role
+              : 'user';
+
+          setUser({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email || '',
+            displayName: firebaseUser.displayName || '',
+            photoURL: firebaseUser.photoURL || '',
+            role: userRole,
+            admin: tokenResult.claims.admin === true,
+            token,
+            subscription: subscription?.result || null,
+          });
+        }
+
+        // Fresh sign-in/sign-up → straight to chat, no extra click
+        if (
+          initialAuthResolved.current &&
+          !window.location.pathname.startsWith('/dashboard')
+        ) {
+          router.push('/dashboard/chat');
+        }
+        initialAuthResolved.current = true;
       } catch {
-        // Intentionally ignored
-      } finally {
-        setUser({
-          uid: firebaseUser.uid,
-          email: firebaseUser.email || '',
-          displayName: firebaseUser.displayName || '',
-          photoURL: firebaseUser.photoURL || '',
-          token,
-          subscription: subscription?.result || null,
-        });
-      }
+        setUser(null);
 
-      // Fresh sign-in/sign-up → straight to chat, no extra click
-      if (
-        initialAuthResolved.current &&
-        !window.location.pathname.startsWith('/dashboard')
-      ) {
-        router.push('/dashboard/chat');
+        await removeAuthCookie();
       }
-      initialAuthResolved.current = true;
-    } catch {
-      setUser(null);
-
-      await removeAuthCookie();
-    }
-  }
+    },
+    [router],
+  );
   useEffect(() => {
     if (auth) {
       const unSubscribe = onIdTokenChanged(auth, async (firebaseUser) => {
@@ -99,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       return () => unSubscribe();
     }
-  }, [auth]);
+  }, [auth, handleAuthStateChange]);
 
   const withPopUp = async () => {
     try {

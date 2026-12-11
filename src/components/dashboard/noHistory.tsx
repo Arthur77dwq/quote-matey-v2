@@ -14,7 +14,7 @@ export function NoHistory({
   return (
     <div
       className={cn(
-        'flex flex-col justify-center items-center gap-5 w-full max-w-90',
+        'flex flex-col justify-center items-center gap-5 w-full! max-w-90',
         className,
       )}
     >

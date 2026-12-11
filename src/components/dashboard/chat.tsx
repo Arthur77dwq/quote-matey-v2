@@ -532,7 +532,7 @@ export function ChatContent() {
         />
 
         {/* Messages */}
-        <div className="flex-1 min-h-0 min-w-0 w-full overflow-y-auto">
+        <div className="flex-1 flex justify-center items-center min-h-0 min-w-0 h-full w-full overflow-y-auto">
           {messages.length > 0 ? (
             <MessageComponent
               {...{
@@ -543,11 +543,7 @@ export function ChatContent() {
               }}
             />
           ) : job.jobId === undefined && recent.length === 0 ? (
-            <NoHistory
-              className="justify-self-start"
-              promptSetter={setInput}
-              promptSuggestion={suggestion}
-            />
+            <NoHistory promptSetter={setInput} promptSuggestion={suggestion} />
           ) : (
             <RecentChats
               {...{

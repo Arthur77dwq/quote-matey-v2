@@ -6,7 +6,7 @@ import { logger } from '../logger';
 import { getUserId } from './user';
 
 export async function withAuth(
-  handler: (uid: string) => Promise<Response>,
+  handler: (uid: string) => Response | Promise<Response>,
   req?: NextRequest,
 ): Promise<Response> {
   try {

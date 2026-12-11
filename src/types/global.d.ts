@@ -10,12 +10,16 @@ import {
 
 import { AUTHForm } from './pages';
 
+export type UserRole = 'admin' | 'moderator' | 'user';
+
 export type User = {
   uid: string;
   email: string;
   displayName: string;
   photoURL: string;
   token: string;
+  role: UserRole;
+  admin: boolean;
   subscription: Subscription[] | null;
 };
 
@@ -146,6 +150,7 @@ export type LINK = {
   icon?: IconType;
   highlight?: Highlight;
   active: boolean;
+  access?: UserRole[];
 };
 
 export type HiddenAttr = {

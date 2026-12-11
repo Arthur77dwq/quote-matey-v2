@@ -23,6 +23,7 @@ import {
 import { DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTrigger } from '@/components/ui/drawer';
 import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip';
+import { useAuth } from '@/context/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { gsap } from '@/lib/animations/plugins';
 import { cn, shortNumber } from '@/lib/utils';
@@ -30,6 +31,7 @@ import { SideBarType, StatSummary } from '@/types/dashboard';
 import { Highlight, NavBar } from '@/types/global';
 
 function VerticalNavBar({ links, className }: NavBar & { className?: string }) {
+  const { user } = useAuth();
   const pathname = usePathname();
   const Highlight = ({ type, defaultValue, style }: Highlight) => {
     switch (type) {
@@ -52,31 +54,36 @@ function VerticalNavBar({ links, className }: NavBar & { className?: string }) {
     >
       {links?.map((link, index) => {
         const isActive = pathname === link.href;
+        const isVisible =
+          !link.access?.length ||
+          (user?.role !== undefined && link.access.includes(user.role));
         return (
-          <Link
-            key={`${index}-${link.href}`}
-            href={link.href}
-            target={link.target}
-            className={cn(
-              'flex w-full items-center justify-between font-semibold text-neutral-900 hover:bg-neutral-50 hover:text-neutral-900 rounded-md px-3 py-1',
-              isActive ? 'bg-[#FFEEE8] text-orange-500' : '',
-            )}
-          >
-            <span className="flex gap-2">
-              {link.icon?.active && (
-                <Icon
-                  name={link.icon.icon}
-                  className="h-5 min-w-fit"
-                  style={{
-                    stroke: link.icon.color,
-                    strokeWidth: link.icon.strokeWidth,
-                  }}
-                />
+          isVisible && (
+            <Link
+              key={`${index}-${link.href}`}
+              href={link.href}
+              target={link.target}
+              className={cn(
+                'flex w-full items-center justify-between font-semibold text-neutral-900 hover:bg-neutral-50 hover:text-neutral-900 rounded-md px-3 py-1',
+                isActive ? 'bg-[#FFEEE8] text-orange-500' : '',
               )}
-              <span>{link.text}</span>
-            </span>
-            {link.highlight?.active && <Highlight {...link.highlight} />}
-          </Link>
+            >
+              <span className="flex gap-2">
+                {link.icon?.active && (
+                  <Icon
+                    name={link.icon.icon}
+                    className="h-5 min-w-fit"
+                    style={{
+                      stroke: link.icon.color,
+                      strokeWidth: link.icon.strokeWidth,
+                    }}
+                  />
+                )}
+                <span>{link.text}</span>
+              </span>
+              {link.highlight?.active && <Highlight {...link.highlight} />}
+            </Link>
+          )
         );
       })}
     </div>
@@ -210,9 +217,11 @@ function Search() {
     <>
       {isMobile && (
         <Drawer open={open} onOpenChange={setOpen} direction="bottom">
-          <DrawerTrigger className="flex items-center gap-2 w-22 bg-neutral-100/30 rounded-full p-3 shadow-xs border-px border-neutral-100">
+          <DrawerTrigger className="flex items-center gap-2 w-fit bg-neutral-100/30 rounded-full p-3 shadow-xs border-px border-neutral-100">
             <Icon name="Search" className="text-neutral-600 size-4" />
-            <span className="text-xs font-normal text-neutral-500">Search</span>
+            <span className="text-xs hidden md:flex font-normal text-neutral-500">
+              Search
+            </span>
           </DrawerTrigger>
 
           <DrawerContent className="overflow-y-auto overscroll-contain min-h-[90vh] px-5 border-px border-neutral-100 bg-white">

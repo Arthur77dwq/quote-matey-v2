@@ -112,7 +112,6 @@ function displayUser(user: UserRecord): void {
 
   console.log('User details:');
   console.log(`Email        : ${user.email}`);
-  console.log(`UID          : ${user.uid}`);
   console.log(`Current role : ${getUserRole(user)}`);
 
   printDivider();

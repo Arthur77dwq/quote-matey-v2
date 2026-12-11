@@ -5,3 +5,5 @@ export const PROTECTED_ROUTES = [
   '/pricing/success',
   '/pricing/cancel',
 ] as const;
+
+export const ADMIN_ROUTE = ['/dashboard/analytics'] as const;
