@@ -29,6 +29,8 @@ function ChatContent() {
   const hasInitializedRef = useRef(false);
   const isLoadingRef = useRef(false);
   const [files, setFiles] = useState<PreviewFile[]>([]);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
   const { user } = useAuth();
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
@@ -118,6 +120,8 @@ function ChatContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: currentMessages,
+          jobId: activeJobId,
+          quoteId: activeQuoteId,
         }),
       });
 
@@ -168,7 +172,17 @@ function ChatContent() {
             if (!line.trim()) continue;
 
             const data = JSON.parse(line);
-            if (data) accumulatedText += data.parts[0].text;
+            if (data?.type === 'quote_saved' && data.quote) {
+              setActiveJobId(data.quote.jobId);
+              setActiveQuoteId(data.quote.quoteId);
+              toast.success(
+                data.quote.versionNumber === 1
+                  ? `Quote saved (${data.quote.version})`
+                  : `Quote updated (${data.quote.version})`,
+              );
+              continue;
+            }
+            if (data?.parts?.[0]?.text) accumulatedText += data.parts[0].text;
 
             if (accumulatedText)
               setMessages((prev) =>
@@ -202,10 +216,26 @@ function ChatContent() {
             ],
           };
         } else {
-          errorMessage = {
-            id: (Date.now() + 1).toString(),
-            ...JSON.parse(error.message),
-          };
+          try {
+            errorMessage = {
+              id: (Date.now() + 1).toString(),
+              ...JSON.parse(error.message),
+            };
+          } catch {
+            errorMessage = {
+              id: (Date.now() + 1).toString(),
+              role: 'assistant',
+              parts: [
+                {
+                  text:
+                    error.message === 'Unauthorized'
+                      ? 'You are not signed in or your session has expired. Please log in again.'
+                      : error.message ||
+                        'Something went wrong. Please try again.',
+                },
+              ],
+            };
+          }
         }
       }
 

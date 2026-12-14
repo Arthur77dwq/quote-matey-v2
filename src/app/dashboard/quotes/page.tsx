@@ -3,1580 +3,939 @@
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
+  Clock,
   Copy,
-  Ellipsis,
-  FileDown,
-  Filter,
-  Layers,
+  FileText,
+  History,
+  Loader2,
   Pencil,
   Plus,
+  RotateCcw,
+  Save,
   Search,
   Send,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
-import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { Api } from '@/lib/api';
+import {
+  ParsedQuoteSections,
+  parseQuoteSections,
+  serializeQuoteSections,
+} from '@/lib/quote/parser';
 import { cn } from '@/lib/utils';
 
-import {
-  MATERIALS,
-  QUOTE_TABS,
-  QuoteRecord,
-  QUOTES,
-  QuoteStatus,
-} from './data';
+type ApiQuoteStatus =
+  | 'DRAFT'
+  | 'READY'
+  | 'SENT'
+  | 'VIEWED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'EXPIRED';
 
-const statusStyles: Record<QuoteStatus, string> = {
-  Draft: 'bg-[#E7F8EB] text-[#39A958]',
-  Sent: 'bg-[#EAF1FF] text-[#3978DC]',
-  Accepted: 'bg-[#E4F7E8] text-[#27A34D]',
-  Open: 'bg-[#FFF1DE] text-[#F29A2E]',
-};
-function generateQuoteCopyId(quoteId: string) {
-  return `${quoteId}-copy-${Date.now()}`;
+interface ApiQuoteHealth {
+  scopeDefined: boolean | null;
+  labourEstimated: boolean | null;
+  materialsAdded: boolean | null;
+  pricingSet: boolean | null;
+  customerMessage: boolean | null;
 }
 
-type MaterialItem = { id: string; name: string; price: string };
-type PricingRow = { label: string; value: string };
+interface ApiQuoteVersion {
+  versionId: string;
+  quoteId: string;
+  version: string;
+  versionNumber: number;
+  title: string;
+  details: string;
+  createdAt: string;
+  health?: ApiQuoteHealth | null;
+}
 
-type QuoteSections = {
-  jobScope: string;
-  labourRate: string;
-  labourHours: string;
-  labourCost: string;
-  materials: MaterialItem[];
-  materialsTotal: string;
-  pricingRows: PricingRow[];
-  pricingTotal: string;
-  customerMessage: string;
+interface ApiQuoteActivity {
+  activityId: string;
+  versionId: string;
+  title: string;
+  description: string | null;
+  initiator: 'AI' | 'USER';
+  icon: string;
+  occurredAt: string;
+}
+
+interface ApiQuoteListItem {
+  quoteId: string;
+  jobId: string;
+  status: ApiQuoteStatus;
+  currentVersionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  job?: {
+    jobId: string;
+    title: string;
+    status: string;
+  };
+  currentVersion?: ApiQuoteVersion | null;
+  _count?: {
+    versions: number;
+    activities: number;
+  };
+}
+
+interface ApiQuoteDetail extends ApiQuoteListItem {
+  versions: ApiQuoteVersion[];
+  activities: ApiQuoteActivity[];
+}
+
+type FilterTab = 'ALL' | 'DRAFT' | 'SENT' | 'APPROVED' | 'REJECTED';
+
+const FILTER_TABS: { key: FilterTab; label: string }[] = [
+  { key: 'ALL', label: 'All Quotes' },
+  { key: 'DRAFT', label: 'Draft' },
+  { key: 'SENT', label: 'Sent' },
+  { key: 'APPROVED', label: 'Approved' },
+  { key: 'REJECTED', label: 'Rejected' },
+];
+
+const STATUS_BADGE_MAP: Record<
+  ApiQuoteStatus,
+  { label: string; className: string }
+> = {
+  DRAFT: { label: 'Draft', className: 'bg-[#FFF4E5] text-[#D97706]' },
+  READY: { label: 'Ready', className: 'bg-[#E7F8EB] text-[#27A34D]' },
+  SENT: { label: 'Sent', className: 'bg-[#EAF1FF] text-[#3978DC]' },
+  VIEWED: { label: 'Viewed', className: 'bg-[#F3EEFE] text-[#7C3AED]' },
+  APPROVED: { label: 'Approved', className: 'bg-[#E4F7E8] text-[#15803D]' },
+  REJECTED: { label: 'Rejected', className: 'bg-[#FEECEC] text-[#DC2626]' },
+  EXPIRED: { label: 'Expired', className: 'bg-[#F0F2F5] text-[#68717D]' },
 };
 
-const DEFAULT_SECTIONS: QuoteSections = {
-  jobScope:
-    'Supply and install new tiles, shower, vanity and toilet in small bathroom. Includes waterproofing, plumbing, and cleanup.',
-  labourRate: '2 × Plumbers @ $110/hr',
-  labourHours: '12 – 16 hours',
-  labourCost: '$1,320 – $1,760',
-  materials: MATERIALS.map(([name, price], index) => ({
-    id: `material-${index}`,
-    name,
-    price,
-  })),
-  materialsTotal: '$3,150 – $4,200',
-  pricingRows: [
-    { label: 'Labour', value: '$1,320 – $1,760' },
-    { label: 'Materials', value: '$3,150 – $4,200' },
-    { label: 'Sub Total (ex. GST)', value: '$4,470 – $5,960' },
-    { label: 'GST (10%)', value: '$447 – $596' },
-  ],
-  pricingTotal: '$4,917 – $6,556',
-  customerMessage:
-    'Thanks for the opportunity!\nWe pride ourselves on quality workmanship and reliable service. If you have any questions, just let us know.',
-};
+const FIELD_CLASS =
+  'w-full rounded-lg border border-[#DFE3E8] bg-white px-3 py-2 text-xs text-[#20242A] outline-none focus:border-[#FF5A1F]';
 
-const fieldClass =
-  'w-full rounded-md border border-[#DFE3E8] bg-white px-2 py-1.5 text-[0.6875rem] text-[#20242A] outline-none focus:border-[#FF5A1F]';
+function formatShortDate(iso: string): string {
+  const date = new Date(iso);
+  return date.toLocaleDateString('en-AU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
 
-function StatusBadge({ status }: { status: QuoteStatus }) {
+function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  return date.toLocaleString('en-AU', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function StatusBadge({ status }: { status: ApiQuoteStatus }) {
+  const meta = STATUS_BADGE_MAP[status] ?? STATUS_BADGE_MAP.DRAFT;
   return (
     <span
       className={cn(
-        'inline-flex min-w-14 items-center justify-center rounded-lg px-2.5 py-1 text-[0.6875rem] font-semibold',
-        statusStyles[status],
+        'inline-flex items-center justify-center rounded-lg px-2.5 py-0.5 text-[0.6875rem] font-semibold',
+        meta.className,
       )}
     >
-      {status}
+      {meta.label}
     </span>
   );
 }
 
-function QuoteRow({
-  quote,
-  selected,
-  menuOpen,
-  onSelect,
-  onDuplicate,
-  onMarkSent,
-  onToggleMenu,
-}: {
-  quote: QuoteRecord;
-  selected: boolean;
-  menuOpen: boolean;
-  onSelect: () => void;
-  onDuplicate: () => void;
-  onMarkSent: () => void;
-  onToggleMenu: () => void;
-}) {
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onSelect}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') onSelect();
-      }}
-      aria-pressed={selected}
-      className={cn(
-        'w-full border-b border-[#E8EAED] px-3 py-3 text-left transition-colors',
-        'flex flex-col gap-2.5 sm:grid sm:min-h-[5.5rem] sm:grid-cols-[minmax(8rem,1fr)_4rem_5.5rem_4rem_1.75rem] md:grid-cols-[minmax(10rem,1fr)_4rem_6.5rem_4.25rem_1.75rem] sm:items-center sm:gap-2 min-[1450px]:grid-cols-[minmax(13rem,1fr)_4.75rem_7.5rem_5.25rem_1.75rem] min-[1450px]:gap-3',
-        selected
-          ? 'rounded-lg border border-[#FF8B5B] bg-[#FFF8F4] shadow-[0_0_0_1px_rgba(255,139,91,0.12)]'
-          : 'hover:bg-neutral-50',
-      )}
-    >
-      {/* Mobile-only view (< sm) */}
-      <div className="flex sm:hidden items-start gap-3">
-        <span className="relative size-14 shrink-0 overflow-hidden rounded-md bg-neutral-100">
-          <Image
-            src={quote.image}
-            alt=""
-            fill
-            sizes="56px"
-            className="object-cover"
-          />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <strong className="truncate text-[0.8125rem] font-semibold text-[#20242A]">
-              {quote.title}
-            </strong>
-            <span className="relative shrink-0">
-              <button
-                type="button"
-                aria-label={`Actions for ${quote.title}`}
-                aria-expanded={menuOpen}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onToggleMenu();
-                }}
-                className="flex size-7 items-center justify-center rounded-md bg-white text-[#5E6670] shadow-sm transition hover:bg-[#F3F5F7]"
-              >
-                <Ellipsis className="size-4" />
-              </button>
-              {menuOpen && (
-                <span className="absolute right-0 top-8 z-30 w-36 rounded-lg border border-[#E0E4E8] bg-white p-1 shadow-lg">
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSelect();
-                      onToggleMenu();
-                    }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-                  >
-                    Open quote
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onDuplicate();
-                      onToggleMenu();
-                    }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-                  >
-                    Duplicate
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onMarkSent();
-                      onToggleMenu();
-                    }}
-                    className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-                  >
-                    Mark as sent
-                  </button>
-                </span>
-              )}
-            </span>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-[#68717D]">
-            <span>ID: {quote.jobId}</span>
-            <span>•</span>
-            <span className="truncate">{quote.customer}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex sm:hidden items-center justify-between pt-1 border-t border-[#F0F2F5] text-[0.6875rem]">
-        <StatusBadge status={quote.status} />
-        <div className="text-center">
-          <strong className="block text-[0.8125rem] font-semibold text-[#20242A]">
-            {quote.price}
-          </strong>
-          <span className="block text-[0.625rem] text-[#68717D]">
-            {quote.hours}
-          </span>
-        </div>
-        <div className="text-right text-[#68717D] text-[0.625rem] leading-4">
-          <span className="block">{quote.date}</span>
-          <span className="block">{quote.time}</span>
-        </div>
-      </div>
-
-      {/* Tablet & Desktop view (>= sm) */}
-      <span className="hidden sm:flex min-w-0 items-center gap-3">
-        <span className="relative size-16 shrink-0 overflow-hidden rounded-md bg-neutral-100">
-          <Image
-            src={quote.image}
-            alt=""
-            fill
-            sizes="64px"
-            className="object-cover"
-          />
-        </span>
-        <span className="min-w-0">
-          <strong className="block truncate text-[0.8125rem] font-semibold text-[#20242A]">
-            {quote.title}
-          </strong>
-          <span className="mt-1 block text-[0.6875rem] text-[#68717D]">
-            ID: {quote.jobId}
-          </span>
-          <span className="mt-0.5 block truncate text-[0.6875rem] text-[#68717D]">
-            {quote.customer}
-          </span>
-        </span>
-      </span>
-      <span className="hidden sm:inline-flex">
-        <StatusBadge status={quote.status} />
-      </span>
-      <span className="hidden sm:block text-center">
-        <strong className="block text-[0.8125rem] font-semibold text-[#20242A]">
-          {quote.price}
-        </strong>
-        <span className="mt-1 block text-[0.6875rem] text-[#68717D]">
-          {quote.hours}
-        </span>
-      </span>
-      <span className="hidden sm:block text-right text-[0.6875rem] leading-5 text-[#68717D]">
-        <span className="block">{quote.date}</span>
-        <span className="block">{quote.time}</span>
-      </span>
-      <span className="relative hidden sm:flex justify-end">
-        <button
-          type="button"
-          aria-label={`Actions for ${quote.title}`}
-          aria-expanded={menuOpen}
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggleMenu();
-          }}
-          className="flex size-7 items-center justify-center rounded-md bg-white text-[#5E6670] shadow-sm transition hover:bg-[#F3F5F7]"
-        >
-          <Ellipsis className="size-4" />
-        </button>
-        {menuOpen && (
-          <span className="absolute right-0 top-8 z-20 w-35 rounded-lg border border-[#E0E4E8] bg-white p-1 shadow-lg">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onSelect();
-                onToggleMenu();
-              }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-            >
-              Open quote
-            </button>
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onDuplicate();
-                onToggleMenu();
-              }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-            >
-              Duplicate
-            </button>
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onMarkSent();
-                onToggleMenu();
-              }}
-              className="w-full rounded-md px-2 py-1.5 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-            >
-              Mark as sent
-            </button>
-          </span>
-        )}
-      </span>
-    </div>
-  );
-}
-
-function SectionNumber({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="flex size-4 shrink-0 items-center justify-center rounded bg-[#68717D] text-[0.625rem] font-bold text-white">
-      {children}
-    </span>
-  );
-}
-
-function DetailHeading({
-  number,
-  children,
-  editing,
-  onEdit,
-}: {
-  number: number;
-  children: string;
-  editing: boolean;
-  onEdit: () => void;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <SectionNumber>{number}</SectionNumber>
-      <h3 className="text-[0.8125rem] font-semibold text-[#292D32]">
-        {children}
-      </h3>
-      <button
-        type="button"
-        aria-label={editing ? `Cancel editing ${children}` : `Edit ${children}`}
-        aria-pressed={editing}
-        onClick={onEdit}
-        className={cn(
-          'flex size-5 items-center justify-center rounded transition hover:bg-[#F0F2F4] hover:text-[#4E5661]',
-          editing ? 'bg-[#FFF1EA] text-[#FF5A1F]' : 'text-[#8A919B]',
-        )}
-      >
-        {editing ? <X className="size-3" /> : <Pencil className="size-3" />}
-      </button>
-    </div>
-  );
-}
-
-function EditorFooter({
-  onCancel,
-  onSave,
-  saveDisabled = false,
-}: {
-  onCancel: () => void;
-  onSave: () => void;
-  saveDisabled?: boolean;
-}) {
-  return (
-    <div className="mt-3 flex justify-end gap-2">
-      <button
-        type="button"
-        onClick={onCancel}
-        className="h-7 rounded-md border border-[#DFE3E8] px-3 text-[0.6875rem] font-semibold text-[#4E5661] hover:bg-[#F5F7F9]"
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        onClick={onSave}
-        disabled={saveDisabled}
-        className="h-7 rounded-md bg-[#FF4F12] px-3 text-[0.6875rem] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        Save
-      </button>
-    </div>
-  );
-}
-
-function LabeledField({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-[0.625rem] font-semibold text-[#68717D]">
-        {label}
-      </span>
-      {children}
-    </label>
-  );
-}
-
-function TextSectionEditor({
-  label,
-  value,
-  onSave,
-  onCancel,
-}: {
-  label: string;
-  value: string;
-  onSave: (value: string) => void;
-  onCancel: () => void;
-}) {
-  const [draft, setDraft] = useState(value);
-
-  return (
-    <div className="mt-2">
-      <textarea
-        aria-label={label}
-        rows={5}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        className={cn(fieldClass, 'resize-none leading-[1.45]')}
-      />
-      <EditorFooter
-        onCancel={onCancel}
-        onSave={() => onSave(draft.trim())}
-        saveDisabled={!draft.trim()}
-      />
-    </div>
-  );
-}
-
-function LabourEditor({
-  rate,
-  hours,
-  cost,
-  onSave,
-  onCancel,
-}: {
-  rate: string;
-  hours: string;
-  cost: string;
-  onSave: (values: { rate: string; hours: string; cost: string }) => void;
-  onCancel: () => void;
-}) {
-  const [draft, setDraft] = useState({ rate, hours, cost });
-  const update = (key: keyof typeof draft, value: string) =>
-    setDraft((current) => ({ ...current, [key]: value }));
-
-  return (
-    <div className="mt-2 space-y-2">
-      <LabeledField label="Crew & rate">
-        <input
-          value={draft.rate}
-          onChange={(event) => update('rate', event.target.value)}
-          className={fieldClass}
-        />
-      </LabeledField>
-      <div className="grid grid-cols-2 gap-2">
-        <LabeledField label="Hours">
-          <input
-            value={draft.hours}
-            onChange={(event) => update('hours', event.target.value)}
-            className={fieldClass}
-          />
-        </LabeledField>
-        <LabeledField label="Labour cost">
-          <input
-            value={draft.cost}
-            onChange={(event) => update('cost', event.target.value)}
-            className={fieldClass}
-          />
-        </LabeledField>
-      </div>
-      <EditorFooter
-        onCancel={onCancel}
-        onSave={() =>
-          onSave({
-            rate: draft.rate.trim(),
-            hours: draft.hours.trim(),
-            cost: draft.cost.trim(),
-          })
-        }
-        saveDisabled={
-          !draft.rate.trim() || !draft.hours.trim() || !draft.cost.trim()
-        }
-      />
-    </div>
-  );
-}
-
-function MaterialsEditor({
-  materials,
-  total,
-  onSave,
-  onCancel,
-}: {
-  materials: MaterialItem[];
-  total: string;
-  onSave: (materials: MaterialItem[], total: string) => void;
-  onCancel: () => void;
-}) {
-  const [rows, setRows] = useState(materials);
-  const [draftTotal, setDraftTotal] = useState(total);
-
-  const updateRow = (id: string, key: 'name' | 'price', value: string) =>
-    setRows((current) =>
-      current.map((row) => (row.id === id ? { ...row, [key]: value } : row)),
-    );
-  const removeRow = (id: string) =>
-    setRows((current) => current.filter((row) => row.id !== id));
-  const addRow = () =>
-    setRows((current) => [
-      ...current,
-      { id: crypto.randomUUID(), name: '', price: '' },
-    ]);
-
-  const cleaned = rows
-    .filter((row) => row.name.trim())
-    .map((row) => ({
-      ...row,
-      name: row.name.trim(),
-      price: row.price.trim(),
-    }));
-
-  return (
-    <div className="mt-2 space-y-2">
-      {rows.map((row) => (
-        <div
-          key={row.id}
-          className="grid grid-cols-[minmax(0,1fr)_5.5rem_1.75rem] sm:grid-cols-[minmax(0,1fr)_7.5rem_1.75rem] items-center gap-2"
-        >
-          <input
-            aria-label="Material name"
-            placeholder="Material"
-            value={row.name}
-            onChange={(event) => updateRow(row.id, 'name', event.target.value)}
-            className={fieldClass}
-          />
-          <input
-            aria-label="Material price"
-            placeholder="$0 – $0"
-            value={row.price}
-            onChange={(event) => updateRow(row.id, 'price', event.target.value)}
-            className={fieldClass}
-          />
-          <button
-            type="button"
-            aria-label={`Remove ${row.name || 'material'}`}
-            onClick={() => removeRow(row.id)}
-            className="flex size-7 items-center justify-center rounded-md text-[#8A919B] hover:bg-[#FDECEC] hover:text-[#D93025]"
-          >
-            <Trash2 className="size-3.5" />
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={addRow}
-        className="flex items-center gap-1.5 text-[0.6875rem] font-semibold text-[#FF5A1F]"
-      >
-        <Plus className="size-3.5" /> Add material
-      </button>
-      <LabeledField label="Total materials">
-        <input
-          value={draftTotal}
-          onChange={(event) => setDraftTotal(event.target.value)}
-          className={fieldClass}
-        />
-      </LabeledField>
-      <EditorFooter
-        onCancel={onCancel}
-        onSave={() => onSave(cleaned, draftTotal.trim())}
-        saveDisabled={!draftTotal.trim()}
-      />
-    </div>
-  );
-}
-
-function PricingEditor({
-  rows,
-  total,
-  onSave,
-  onCancel,
-}: {
-  rows: PricingRow[];
-  total: string;
-  onSave: (rows: PricingRow[], total: string) => void;
-  onCancel: () => void;
-}) {
-  const [draftRows, setDraftRows] = useState(rows);
-  const [draftTotal, setDraftTotal] = useState(total);
-
-  const updateRow = (label: string, value: string) =>
-    setDraftRows((current) =>
-      current.map((row) => (row.label === label ? { ...row, value } : row)),
-    );
-
-  return (
-    <div className="mt-2 space-y-2">
-      {draftRows.map((row) => (
-        <LabeledField key={row.label} label={row.label}>
-          <input
-            value={row.value}
-            onChange={(event) => updateRow(row.label, event.target.value)}
-            className={fieldClass}
-          />
-        </LabeledField>
-      ))}
-      <LabeledField label="Total (inc. GST)">
-        <input
-          value={draftTotal}
-          onChange={(event) => setDraftTotal(event.target.value)}
-          className={fieldClass}
-        />
-      </LabeledField>
-      <EditorFooter
-        onCancel={onCancel}
-        onSave={() =>
-          onSave(
-            draftRows.map((row) => ({ ...row, value: row.value.trim() })),
-            draftTotal.trim(),
-          )
-        }
-        saveDisabled={
-          !draftTotal.trim() || draftRows.some((row) => !row.value.trim())
-        }
-      />
-    </div>
-  );
-}
-
-function QuoteActions({
-  onCopy,
-  onExport,
-  onMarkSent,
-}: {
-  onCopy: () => void;
-  onExport: () => void;
-  onMarkSent: () => void;
-}) {
-  const [moreOpen, setMoreOpen] = useState(false);
-
-  return (
-    <div className="rounded-xl border border-[#E8EAED] bg-white p-3">
-      <h3 className="mb-3 text-[0.8125rem] font-semibold">Actions</h3>
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-2">
-        <button
-          type="button"
-          onClick={onExport}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md bg-[#FF4F12] text-[0.6875rem] font-semibold text-white transition hover:bg-[#e0450f]"
-        >
-          <FileDown className="size-3.5" /> Export PDF
-        </button>
-        <button
-          type="button"
-          onClick={onCopy}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
-        >
-          <Copy className="size-3.5" /> Copy Quote
-        </button>
-        <button
-          type="button"
-          onClick={onMarkSent}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
-        >
-          <Send className="size-3.5" /> Mark as Sent
-        </button>
-        <button
-          type="button"
-          onClick={() => setMoreOpen((current) => !current)}
-          aria-expanded={moreOpen}
-          className="flex h-8 w-full items-center justify-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
-        >
-          <Ellipsis className="size-3.5" /> More Actions
-        </button>
-      </div>
-      {moreOpen && (
-        <p className="mt-2 rounded-md border border-[#DFE3E8] bg-[#F8F9FA] p-2 text-[0.625rem] leading-4 text-[#68717D]">
-          Archive, delete, share actions connect with quote backend later.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function QuoteHealth() {
+function HealthChecklist({ health }: { health?: ApiQuoteHealth | null }) {
+  if (!health) return null;
   const items = [
-    'Scope defined',
-    'Labour estimated',
-    'Materials added',
-    'Pricing set',
-    'Customer message',
+    { label: 'Scope defined', ok: health.scopeDefined },
+    { label: 'Labour estimated', ok: health.labourEstimated },
+    { label: 'Materials listed', ok: health.materialsAdded },
+    { label: 'Pricing set', ok: health.pricingSet },
+    { label: 'Customer message', ok: health.customerMessage },
   ];
+  const passed = items.filter((item) => item.ok === true).length;
 
   return (
-    <div className="rounded-xl border border-[#E8EAED] bg-white p-3">
-      <h3 className="mb-3 text-[0.8125rem] font-semibold">Quote Health</h3>
-      <ul className="space-y-2">
+    <div className="rounded-2xl border border-[#E8EAED] bg-white p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-xs font-bold text-[#1E2024]">Quote Health</h3>
+        <span className="rounded-full bg-[#E7F8EB] px-2 py-0.5 text-[0.6875rem] font-bold text-[#27A34D]">
+          {passed}/{items.length} checks
+        </span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {items.map((item) => (
-          <li
-            key={item}
-            className="flex items-center justify-between text-[0.625rem] text-[#535B66]"
-          >
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="size-3 text-[#33B55C]" /> {item}
-            </span>
-            <CheckCircle2 className="size-3 text-[#33B55C]" />
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 text-center text-[0.625rem] font-semibold">
-        100% Complete
-      </p>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E8F4EB]">
-        <div className="h-full w-full rounded-full bg-[#2DB153]" />
-      </div>
-    </div>
-  );
-}
-
-function JobDetails({ quote }: { quote: QuoteRecord }) {
-  const images = [
-    '/images/LandingPageImages/mKkLAF31DUtBRHKXlDoILV9RDc.jpg',
-    '/images/LandingPageImages/lSZuKptayJeB4Xcw10qjE7IisQw.png',
-    '/images/plumber2.png',
-  ];
-
-  return (
-    <div className="rounded-xl border border-[#E8EAED] bg-white p-3">
-      <h3 className="mb-3 text-[0.8125rem] font-semibold">Job Details</h3>
-      <dl className="space-y-3 text-[0.625rem]">
-        <div>
-          <dt className="font-semibold">Type</dt>
-          <dd className="mt-0.5 text-[#68717D]">{quote.type}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold">Property</dt>
-          <dd className="mt-0.5 text-[#68717D]">{quote.property}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold">Location</dt>
-          <dd className="mt-0.5 leading-4 text-[#68717D]">{quote.location}</dd>
-        </div>
-      </dl>
-      <p className="mt-3 text-[0.625rem] font-semibold">Photos</p>
-      <div className="mt-2 grid grid-cols-3 gap-1.5">
-        {images.map((image, index) => (
           <div
-            key={image}
-            className="relative aspect-square overflow-hidden rounded-md bg-neutral-100"
+            key={item.label}
+            className="flex items-center gap-2 text-xs text-[#4E5661]"
           >
-            <Image
-              src={image}
-              alt=""
-              fill
-              sizes="60px"
-              className="object-cover"
+            <CheckCircle2
+              className={cn(
+                'size-3.5 shrink-0',
+                item.ok ? 'text-[#27A34D]' : 'text-[#CBD2D9]',
+              )}
             />
-            {index === 2 && (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-[0.6875rem] font-semibold text-white">
-                +2
-              </span>
-            )}
+            <span>{item.label}</span>
           </div>
         ))}
       </div>
     </div>
-  );
-}
-
-function QuoteDetails({
-  quote,
-  onBack,
-  onCopy,
-  onDuplicate,
-  onExport,
-  onMarkSent,
-  onUpdateName,
-  sections,
-  onUpdateSections,
-}: {
-  quote: QuoteRecord;
-  onBack: () => void;
-  onCopy: () => void;
-  onDuplicate: () => void;
-  onExport: () => void;
-  onMarkSent: () => void;
-  onUpdateName: (name: string) => void;
-  sections: QuoteSections;
-  onUpdateSections: (patch: Partial<QuoteSections>) => void;
-}) {
-  const [isEditingName, setIsEditingName] = useState(false);
-  const [name, setName] = useState(quote.title);
-  const [activeDetailTab, setActiveDetailTab] = useState('Summary');
-  const [topMenuOpen, setTopMenuOpen] = useState(false);
-  const [editingSection, setEditingSection] = useState<number | null>(null);
-  const topMenuRef = useRef<HTMLDivElement>(null);
-  const hasUnsavedChanges = name.trim() !== quote.title;
-
-  const toggleSection = (section: number) =>
-    setEditingSection((current) => (current === section ? null : section));
-  const closeEditor = () => setEditingSection(null);
-  const saveSection = (patch: Partial<QuoteSections>, message: string) => {
-    onUpdateSections(patch);
-    setEditingSection(null);
-    toast.success(message);
-  };
-
-  useEffect(() => {
-    const closeTopMenu = (event: MouseEvent) => {
-      if (!topMenuRef.current?.contains(event.target as Node)) {
-        setTopMenuOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', closeTopMenu);
-    return () => document.removeEventListener('mousedown', closeTopMenu);
-  }, []);
-
-  return (
-    <section className="flex h-full min-h-0 w-full flex-1 flex-col bg-[#FCFCFD] overflow-hidden">
-      <div className="relative flex h-12 sm:h-13 shrink-0 items-center justify-between border-b border-[#E8EAED] bg-[#FCFCFD] px-3 sm:px-5 z-20">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[0.6875rem] font-semibold text-[#FF5A1F] hover:bg-[#FFF5F0] min-[1200px]:text-[#4E5661] min-[1200px]:font-medium min-[1200px]:hover:bg-transparent"
-        >
-          <ArrowLeft className="size-3.5" /> Back to quotes
-        </button>
-        <div ref={topMenuRef} className="flex gap-2">
-          <button
-            type="button"
-            onClick={onDuplicate}
-            className="flex h-8 items-center gap-1.5 sm:gap-2 rounded-md border border-[#DFE3E8] px-2.5 sm:px-3 text-[0.6875rem] font-semibold transition hover:bg-neutral-50"
-          >
-            <Layers className="size-3.5" />
-            <span className="hidden sm:inline">Duplicate</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTopMenuOpen((current) => !current)}
-            aria-expanded={topMenuOpen}
-            className="flex size-8 items-center justify-center rounded-md border border-[#DFE3E8] transition hover:bg-neutral-50"
-          >
-            <Ellipsis className="size-4" />
-          </button>
-          {topMenuOpen && (
-            <div className="absolute right-3 sm:right-5 top-11 z-20 w-40 rounded-lg border border-[#DFE3E8] bg-white p-1 shadow-lg">
-              <button
-                type="button"
-                onClick={() => {
-                  onCopy();
-                  setTopMenuOpen(false);
-                }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-              >
-                Copy quote
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onExport();
-                  setTopMenuOpen(false);
-                }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-              >
-                Export quote
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onMarkSent();
-                  setTopMenuOpen(false);
-                }}
-                className="w-full rounded-md px-3 py-2 text-left text-[0.6875rem] hover:bg-[#F5F7F9]"
-              >
-                Mark as sent
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden">
-        <div className="border-b border-[#E8EAED] bg-white px-3 sm:px-5 pt-3 sm:pt-4">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                {isEditingName ? (
-                  <input
-                    autoFocus
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') {
-                        setName(quote.title);
-                        setIsEditingName(false);
-                      }
-                    }}
-                    className="h-7 w-full max-w-xs rounded-md border border-[#C9D0D7] px-2 text-[0.9375rem] sm:text-[1rem] font-semibold text-[#20242A] outline-none focus:border-[#FF5A1F]"
-                  />
-                ) : (
-                  <h2 className="truncate text-[0.9375rem] sm:text-[1rem] font-semibold text-[#20242A]">
-                    {quote.title}
-                  </h2>
-                )}
-                <button
-                  type="button"
-                  aria-label="Edit quote name"
-                  onClick={() => setIsEditingName(true)}
-                  className="shrink-0 text-[#9299A3] transition hover:text-[#4E5661]"
-                >
-                  <Pencil className="size-3.5" />
-                </button>
-              </div>
-              <p className="mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.6875rem] text-[#68717D]">
-                <span>Job ID: {quote.jobId}</span>
-                <span className="hidden sm:inline h-3 w-px bg-[#D9DDE2]" />
-                <span>Created: Today, 10:24 AM</span>
-                <span className="hidden sm:inline h-3 w-px bg-[#D9DDE2]" />
-                <span>Valid for 30 days</span>
-              </p>
-            </div>
-            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-              {hasUnsavedChanges && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onUpdateName(name.trim());
-                    setIsEditingName(false);
-                  }}
-                  disabled={!name.trim()}
-                  className="rounded-md bg-[#FF4F12] px-3 py-1.5 sm:py-2 text-[0.6875rem] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Save updates
-                </button>
-              )}
-              <button className="rounded-md bg-[#E7F8EB] px-3 py-1.5 sm:py-2 text-[0.6875rem] font-semibold text-[#36A657]">
-                {quote.status}⌄
-              </button>
-            </div>
-          </div>
-          <div className="mt-3 sm:mt-5 flex gap-5 sm:gap-8 overflow-x-auto scrollbar-none text-[0.6875rem] font-medium text-[#5F6772]">
-            {['Summary', 'Versions (2)', 'Activity', 'Details'].map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setActiveDetailTab(tab)}
-                className={cn(
-                  'shrink-0 border-b-2 px-1 pb-2 sm:pb-3',
-                  activeDetailTab === tab
-                    ? 'border-[#FF5A1F] font-semibold text-[#FF5A1F]'
-                    : 'border-transparent',
-                )}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {activeDetailTab === 'Summary' ? (
-          <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_10.5rem] xl:grid-cols-[minmax(0,1fr)_11.5rem] gap-3 p-2.5 sm:p-3">
-            <div className="overflow-hidden rounded-xl border border-[#E8EAED] bg-white">
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={1}
-                  editing={editingSection === 1}
-                  onEdit={() => toggleSection(1)}
-                >
-                  Job Scope
-                </DetailHeading>
-                {editingSection === 1 ? (
-                  <TextSectionEditor
-                    label="Job scope"
-                    value={sections.jobScope}
-                    onCancel={closeEditor}
-                    onSave={(jobScope) =>
-                      saveSection({ jobScope }, 'Job scope updated.')
-                    }
-                  />
-                ) : (
-                  <p className="mt-2 text-[0.6875rem] leading-[1.45] text-[#4E5661]">
-                    {sections.jobScope}
-                  </p>
-                )}
-              </div>
-
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={2}
-                  editing={editingSection === 2}
-                  onEdit={() => toggleSection(2)}
-                >
-                  Labour Estimate
-                </DetailHeading>
-                {editingSection === 2 ? (
-                  <LabourEditor
-                    rate={sections.labourRate}
-                    hours={sections.labourHours}
-                    cost={sections.labourCost}
-                    onCancel={closeEditor}
-                    onSave={({ rate, hours, cost }) =>
-                      saveSection(
-                        {
-                          labourRate: rate,
-                          labourHours: hours,
-                          labourCost: cost,
-                        },
-                        'Labour estimate updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <div className="mt-2 flex items-center justify-between text-[0.6875rem]">
-                    <span>{sections.labourRate}</span>
-                    <span className="text-right">
-                      <strong className="block text-[#2FAE54]">
-                        {sections.labourHours}
-                      </strong>
-                      <span className="mt-1 block font-semibold">
-                        {sections.labourCost}
-                      </span>
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={3}
-                  editing={editingSection === 3}
-                  onEdit={() => toggleSection(3)}
-                >
-                  Materials
-                </DetailHeading>
-                {editingSection === 3 ? (
-                  <MaterialsEditor
-                    materials={sections.materials}
-                    total={sections.materialsTotal}
-                    onCancel={closeEditor}
-                    onSave={(materials, materialsTotal) =>
-                      saveSection(
-                        { materials, materialsTotal },
-                        'Materials updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <>
-                    <div className="mt-2 space-y-2">
-                      {sections.materials.map((material) => (
-                        <div
-                          key={material.id}
-                          className="flex items-center justify-between text-[0.6875rem]"
-                        >
-                          <span className="flex items-center gap-2 text-[#4E5661]">
-                            <span className="grid size-3 grid-cols-2 gap-px">
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                              <i className="rounded-[1px] bg-[#8A929D]" />
-                            </span>
-                            {material.name}
-                          </span>
-                          <strong>{material.price}</strong>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[#EEF0F2] pt-3 text-[0.6875rem] font-semibold">
-                      <span>Total Materials</span>
-                      <span className="text-[#2FAE54]">
-                        {sections.materialsTotal}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="border-b border-[#E8EAED] p-3">
-                <DetailHeading
-                  number={4}
-                  editing={editingSection === 4}
-                  onEdit={() => toggleSection(4)}
-                >
-                  Pricing Summary
-                </DetailHeading>
-                {editingSection === 4 ? (
-                  <PricingEditor
-                    rows={sections.pricingRows}
-                    total={sections.pricingTotal}
-                    onCancel={closeEditor}
-                    onSave={(pricingRows, pricingTotal) =>
-                      saveSection(
-                        { pricingRows, pricingTotal },
-                        'Pricing summary updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <div className="mt-2 space-y-1.5 text-[0.6875rem]">
-                    {sections.pricingRows.map((row) => (
-                      <div key={row.label} className="flex justify-between">
-                        <span>{row.label}</span>
-                        <strong>{row.value}</strong>
-                      </div>
-                    ))}
-                    <div className="flex justify-between pt-1 font-semibold text-[#2FAE54]">
-                      <span>Total (inc. GST)</span>
-                      <span>{sections.pricingTotal}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-3">
-                <DetailHeading
-                  number={5}
-                  editing={editingSection === 5}
-                  onEdit={() => toggleSection(5)}
-                >
-                  Customer Message
-                </DetailHeading>
-                {editingSection === 5 ? (
-                  <TextSectionEditor
-                    label="Customer message"
-                    value={sections.customerMessage}
-                    onCancel={closeEditor}
-                    onSave={(customerMessage) =>
-                      saveSection(
-                        { customerMessage },
-                        'Customer message updated.',
-                      )
-                    }
-                  />
-                ) : (
-                  <p className="mt-2 whitespace-pre-line text-[0.6875rem] leading-[1.55] text-[#4E5661]">
-                    {sections.customerMessage}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <aside className="space-y-3">
-              <QuoteActions {...{ onCopy, onExport, onMarkSent }} />
-              <QuoteHealth />
-              <JobDetails quote={quote} />
-            </aside>
-          </div>
-        ) : (
-          <div className="flex min-h-60 items-center justify-center p-6">
-            <div className="max-w-sm text-center">
-              <h3 className="text-sm font-semibold text-[#20242A]">
-                {activeDetailTab}
-              </h3>
-              <p className="mt-2 text-xs leading-5 text-[#68717D]">
-                {activeDetailTab === 'Versions (2)' &&
-                  'Version 2 is current. Version history loads from saved quote records later.'}
-                {activeDetailTab === 'Activity' &&
-                  'No recent activity for this mock quote.'}
-                {activeDetailTab === 'Details' &&
-                  'Quote metadata, customer details, job details show here when backend connects.'}
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
   );
 }
 
 export default function QuotesPage() {
-  const [quotes, setQuotes] = useState<QuoteRecord[]>(QUOTES);
-  const [selectedId, setSelectedId] = useState(QUOTES[0].id);
-  const [activeTab, setActiveTab] = useState('All Quotes');
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('All Status');
-  const [quoteType, setQuoteType] = useState('All Types');
-  const [sortOrder, setSortOrder] = useState('Date: Newest');
-  const [showFilters, setShowFilters] = useState(false);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const isLargeScreenRef = useRef(false);
+  const [quotes, setQuotes] = useState<ApiQuoteListItem[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<ApiQuoteDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editSections, setEditSections] = useState<ParsedQuoteSections | null>(
+    null,
+  );
+  const [changeNote, setChangeNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const reloadQuotes = useCallback(async (preserveSelection = true) => {
+    setLoadingList(true);
+    try {
+      const res = await Api('/api/quotes');
+      const data = (await res.json()) as { quotes: ApiQuoteListItem[] };
+      const list = data.quotes ?? [];
+      setQuotes(list);
+      setSelectedQuoteId((prev) => {
+        if (preserveSelection && prev && list.some((q) => q.quoteId === prev)) {
+          return prev;
+        }
+        return list[0]?.quoteId ?? null;
+      });
+    } catch {
+      toast.error('Failed to load quotes.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
+
+  const reloadQuoteDetail = useCallback(async (quoteId: string) => {
+    setLoadingDetail(true);
+    setIsEditing(false);
+    try {
+      const res = await Api(`/api/quotes/${quoteId}`);
+      const data = (await res.json()) as { quote: ApiQuoteDetail };
+      setDetail(data.quote);
+    } catch {
+      toast.error('Failed to load quote details.');
+    } finally {
+      setLoadingDetail(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const checkScreen = () => {
-      const isLarge = window.innerWidth >= 1200;
-      if (isLarge && !isLargeScreenRef.current) {
-        setDetailOpen(true);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await Api('/api/quotes');
+        const data = (await res.json()) as { quotes: ApiQuoteListItem[] };
+        if (cancelled) return;
+        const list = data.quotes ?? [];
+        setQuotes(list);
+        setSelectedQuoteId(list[0]?.quoteId ?? null);
+      } catch {
+        if (!cancelled) toast.error('Failed to load quotes.');
+      } finally {
+        if (!cancelled) setLoadingList(false);
       }
-      isLargeScreenRef.current = isLarge;
+    })();
+    return () => {
+      cancelled = true;
     };
-
-    checkScreen();
-    window.addEventListener('resize', checkScreen);
-    return () => window.removeEventListener('resize', checkScreen);
   }, []);
-  // Per-quote editable sections (UI only until the backend is connected)
-  const [sectionsById, setSectionsById] = useState<
-    Record<string, QuoteSections>
-  >({});
-  const pageSize = 5;
+
+  useEffect(() => {
+    if (!selectedQuoteId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await Api(`/api/quotes/${selectedQuoteId}`);
+        const data = (await res.json()) as { quote: ApiQuoteDetail };
+        if (!cancelled) {
+          setDetail(data.quote);
+          setIsEditing(false);
+        }
+      } catch {
+        if (!cancelled) toast.error('Failed to load quote details.');
+      } finally {
+        if (!cancelled) setLoadingDetail(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedQuoteId]);
 
   const filteredQuotes = useMemo(() => {
-    return quotes.filter((quote) => {
-      const matchesTab =
-        activeTab === 'All Quotes' ||
-        (activeTab !== 'Archived' && quote.status === activeTab);
-      const matchesStatus = status === 'All Status' || quote.status === status;
-      const matchesType =
-        quoteType === 'All Types' || quote.type.includes(quoteType);
-      const normalizedQuery = query.trim().toLowerCase();
-      const matchesQuery =
-        !normalizedQuery ||
-        quote.title.toLowerCase().includes(normalizedQuery) ||
-        quote.customer.toLowerCase().includes(normalizedQuery) ||
-        quote.jobId.toLowerCase().includes(normalizedQuery);
-
-      return matchesTab && matchesStatus && matchesType && matchesQuery;
+    const query = searchQuery.trim().toLowerCase();
+    return quotes.filter((q) => {
+      if (activeTab !== 'ALL' && q.status !== activeTab) return false;
+      if (!query) return true;
+      const title = q.currentVersion?.title ?? q.job?.title ?? '';
+      return (
+        title.toLowerCase().includes(query) ||
+        q.jobId.toLowerCase().includes(query) ||
+        q.quoteId.toLowerCase().includes(query)
+      );
     });
-  }, [activeTab, query, quoteType, quotes, status]);
+  }, [quotes, activeTab, searchQuery]);
 
-  const visibleQuotes = useMemo(() => {
-    return [...filteredQuotes].sort((first, second) => {
-      if (sortOrder === 'Date: Oldest')
-        return first.jobId.localeCompare(second.jobId);
-      return second.jobId.localeCompare(first.jobId);
+  const parsedCurrent = useMemo(() => {
+    if (!detail?.currentVersion?.details) return null;
+    return parseQuoteSections(detail.currentVersion.details);
+  }, [detail]);
+
+  const handleStartEdit = () => {
+    if (!detail?.currentVersion || !parsedCurrent) return;
+    setEditTitle(detail.currentVersion.title);
+    setEditSections({
+      ...parsedCurrent,
+      materials: [...parsedCurrent.materials],
     });
-  }, [filteredQuotes, sortOrder]);
-
-  const totalPages = Math.max(1, Math.ceil(visibleQuotes.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const paginatedQuotes = visibleQuotes.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
-
-  const selectedQuote =
-    quotes.find((quote) => quote.id === selectedId) ?? quotes[0] ?? QUOTES[0];
-
-  const selectedSections = sectionsById[selectedQuote.id] ?? DEFAULT_SECTIONS;
-
-  const updateSelectedSections = (patch: Partial<QuoteSections>) => {
-    setSectionsById((current) => ({
-      ...current,
-      [selectedQuote.id]: {
-        ...(current[selectedQuote.id] ?? DEFAULT_SECTIONS),
-        ...patch,
-      },
-    }));
+    setChangeNote('');
+    setIsEditing(true);
   };
 
-  const markSelectedQuoteAsSent = () => {
-    if (!selectedQuote || selectedQuote.status === 'Sent') {
-      toast.info('This quote is already marked as sent.');
-      return;
-    }
-
-    setQuotes((current) =>
-      current.map((quote) =>
-        quote.id === selectedQuote.id ? { ...quote, status: 'Sent' } : quote,
-      ),
-    );
-    toast.success('Quote marked as sent.');
-  };
-
-  const markQuoteAsSent = (id: string) => {
-    const quote = quotes.find((item) => item.id === id);
-    if (!quote || quote.status === 'Sent') {
-      toast.info('This quote is already marked as sent.');
-      return;
-    }
-
-    setQuotes((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, status: 'Sent' } : item,
-      ),
-    );
-    toast.success('Quote marked as sent.');
-  };
-
-  const duplicateQuote = (quote: QuoteRecord) => {
-    const copy: QuoteRecord = {
-      ...quote,
-      id: generateQuoteCopyId(quote.id),
-      jobId: `${quote.jobId}-COPY`,
-      title: `Copy of ${quote.title}`,
-      status: 'Draft',
-      date: 'Today',
-      time: 'Now',
-    };
-
-    setQuotes((current) => [copy, ...current]);
-    setSectionsById((current) => ({
-      ...current,
-      [copy.id]: current[quote.id] ?? DEFAULT_SECTIONS,
-    }));
-    setSelectedId(copy.id);
-    setActiveTab('All Quotes');
-    setPage(1);
-    toast.success('Quote duplicated as a draft.');
-  };
-
-  const duplicateSelectedQuote = () => {
-    if (selectedQuote) duplicateQuote(selectedQuote);
-  };
-
-  const updateSelectedQuoteName = (name: string) => {
-    if (!selectedQuote || !name) return;
-
-    setQuotes((current) =>
-      current.map((quote) =>
-        quote.id === selectedQuote.id ? { ...quote, title: name } : quote,
-      ),
-    );
-    toast.success('Quote updates saved.');
-  };
-
-  const clearFilters = () => {
-    setQuery('');
-    setStatus('All Status');
-    setQuoteType('All Types');
-    setSortOrder('Date: Newest');
-    setActiveTab('All Quotes');
-    setPage(1);
-  };
-
-  const copySelectedQuote = async () => {
-    if (!selectedQuote) return;
-
-    const summary = `${selectedQuote.title} (${selectedQuote.jobId}) — ${selectedQuote.price}`;
+  const handleSaveEdit = async () => {
+    if (!detail || !editSections) return;
+    setSaving(true);
     try {
-      await navigator.clipboard.writeText(summary);
-      toast.success('Quote summary copied.');
+      const markdown = serializeQuoteSections(editSections);
+      await Api(`/api/quotes/${detail.quoteId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: editTitle,
+          details: markdown,
+          changeNote: changeNote || 'Updated quote sections.',
+        }),
+      });
+      toast.success('New quote version saved.');
+      setIsEditing(false);
+      await Promise.all([
+        reloadQuotes(true),
+        reloadQuoteDetail(detail.quoteId),
+      ]);
     } catch {
-      toast.info('Copy is only available in a secure browser context.');
+      toast.error('Failed to save quote changes.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const exportSelectedQuote = () => {
-    toast.info(
-      'PDF export will be connected when quotes are stored in the backend.',
-    );
+  const handleMarkSent = async () => {
+    if (!detail?.currentVersion) return;
+    setSaving(true);
+    try {
+      await Api(`/api/quotes/${detail.quoteId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: detail.currentVersion.title,
+          details: detail.currentVersion.details,
+          changeNote: 'Marked quote as Sent.',
+          status: 'SENT',
+        }),
+      });
+      toast.success('Quote marked as Sent.');
+      await Promise.all([
+        reloadQuotes(true),
+        reloadQuoteDetail(detail.quoteId),
+      ]);
+    } catch {
+      toast.error('Failed to update quote status.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRestoreVersion = async (targetVersionId: string) => {
+    if (!detail) return;
+    setRestoringId(targetVersionId);
+    try {
+      await Api(`/api/quotes/${detail.quoteId}/restore`, {
+        method: 'POST',
+        body: JSON.stringify({ targetVersionId }),
+      });
+      toast.success('Version restored as latest revision.');
+      await Promise.all([
+        reloadQuotes(true),
+        reloadQuoteDetail(detail.quoteId),
+      ]);
+    } catch {
+      toast.error('Failed to restore version.');
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
+  const handleDeleteQuote = async () => {
+    if (!detail) return;
+    setSaving(true);
+    try {
+      await Api(`/api/quotes/${detail.quoteId}`, { method: 'DELETE' });
+      toast.success('Quote deleted.');
+      setMobileShowDetail(false);
+      setDetail(null);
+      await reloadQuotes(false);
+    } catch {
+      toast.error('Failed to delete quote.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCopyQuote = async () => {
+    if (!detail?.currentVersion?.details) return;
+    await navigator.clipboard.writeText(detail.currentVersion.details);
+    toast.success('Quote copied to clipboard.');
+  };
+
+  const handleSelectQuote = (quoteId: string) => {
+    if (quoteId !== selectedQuoteId) {
+      setLoadingDetail(true);
+      setSelectedQuoteId(quoteId);
+    }
+    setMobileShowDetail(true);
   };
 
   return (
-    <div
-      className={cn(
-        'h-full min-h-0 w-full overflow-hidden bg-white',
-        detailOpen
-          ? 'min-[1200px]:grid min-[1200px]:grid-cols-[minmax(30rem,1.08fr)_minmax(28rem,0.92fr)]'
-          : 'flex flex-col',
-      )}
-    >
-      <section
-        className={cn(
-          'flex h-full min-h-0 flex-1 flex-col border-r border-[#E3E6EA] bg-white',
-          detailOpen
-            ? 'hidden min-[1200px]:flex min-[1200px]:w-auto'
-            : 'flex w-full',
-        )}
-      >
-        <div className="shrink-0 border-b border-[#E8EAED] px-3 sm:px-6 pt-2 sm:pt-3">
-          <div className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none min-[1450px]:gap-7">
-            {QUOTE_TABS.map((tab) => (
-              <button
-                key={tab.label}
-                type="button"
-                onClick={() => {
-                  setActiveTab(tab.label);
-                  setPage(1);
-                }}
-                className={cn(
-                  'flex h-11 sm:h-12 shrink-0 items-center gap-1.5 sm:gap-2 border-b-2 px-1 text-[0.6875rem] font-semibold',
-                  activeTab === tab.label
-                    ? 'border-[#FF5A1F] text-[#FF5A1F]'
-                    : 'border-transparent text-[#4E5661]',
-                )}
-              >
-                {tab.label}
-                {tab.count !== null && (
-                  <span className="rounded-full bg-[#F2F3F5] px-1.5 py-0.5 text-[0.625rem] text-[#5F6772]">
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 px-3 sm:px-6 py-2.5 sm:py-4">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-[#DFE3E8] px-3">
-              <Search className="size-4 shrink-0 text-[#818995]" />
-              <input
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search quotes..."
-                className="min-w-0 flex-1 bg-transparent text-[0.6875rem] outline-none placeholder:text-[#9299A3]"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => setShowFilters((current) => !current)}
-              aria-expanded={showFilters}
-              className={cn(
-                'flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#DFE3E8] px-3 text-[0.6875rem] font-semibold transition-colors',
-                showFilters
-                  ? 'bg-[#FFF1EA] border-[#FF8B5B] text-[#FF5A1F]'
-                  : 'bg-white text-[#4E5661]',
-              )}
-            >
-              <Filter className="size-3.5" />
-              <span>Filters</span>
-            </button>
-          </div>
-
-          <div
-            className={cn(
-              'grid grid-cols-3 gap-2 sm:flex sm:items-center',
-              showFilters ? 'grid' : 'hidden sm:flex',
-            )}
-          >
-            <select
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
-                setPage(1);
-              }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
-            >
-              <option>All Status</option>
-              <option>Draft</option>
-              <option>Sent</option>
-              <option>Accepted</option>
-              <option>Open</option>
-            </select>
-            <select
-              value={quoteType}
-              onChange={(event) => {
-                setQuoteType(event.target.value);
-                setPage(1);
-              }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
-            >
-              <option>All Types</option>
-              <option>Bathroom</option>
-              <option>Kitchen</option>
-              <option>Repair</option>
-            </select>
-            <select
-              value={sortOrder}
-              onChange={(event) => {
-                setSortOrder(event.target.value);
-                setPage(1);
-              }}
-              className="h-9 min-w-0 rounded-md border border-[#DFE3E8] bg-white px-2 text-[0.6875rem] font-medium outline-none"
-            >
-              <option>Date: Newest</option>
-              <option>Date: Oldest</option>
-            </select>
-          </div>
-
-          {showFilters && (
-            <div className="flex w-full items-center justify-between rounded-md bg-[#F7F8FA] px-3 py-2 text-[0.6875rem] text-[#5F6772]">
-              <span>Use search, status, type, and date to refine quotes.</span>
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="font-semibold text-[#FF5A1F]"
-              >
-                Clear filters
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 sm:px-6">
-          {paginatedQuotes.length ? (
-            paginatedQuotes.map((quote) => (
-              <QuoteRow
-                key={quote.id}
-                quote={quote}
-                selected={selectedId === quote.id}
-                menuOpen={menuOpenId === quote.id}
-                onSelect={() => {
-                  setSelectedId(quote.id);
-                  setDetailOpen(true);
-                }}
-                onDuplicate={() => duplicateQuote(quote)}
-                onMarkSent={() => markQuoteAsSent(quote.id)}
-                onToggleMenu={() =>
-                  setMenuOpenId((current) =>
-                    current === quote.id ? null : quote.id,
-                  )
-                }
-              />
-            ))
-          ) : (
-            <div className="flex h-full items-center justify-center text-sm text-[#7B838E]">
-              No quotes match these filters.
-            </div>
-          )}
-        </div>
-
-        <footer className="flex shrink-0 flex-col sm:flex-row items-center justify-between gap-2 border-t border-[#E8EAED] px-3 sm:px-6 py-2.5 sm:py-0 h-auto sm:h-12 text-[0.6875rem] text-[#68717D]">
-          <span className="text-center sm:text-left">
-            Showing{' '}
-            {visibleQuotes.length ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
-            {Math.min(currentPage * pageSize, visibleQuotes.length)} of{' '}
-            {visibleQuotes.length} quotes
-          </span>
-          <div className="flex items-center gap-1.5 sm:gap-3">
-            <button
-              type="button"
-              aria-label="Previous page"
-              disabled={currentPage === 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              className="p-1 disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-              (pageNumber) => (
+    <div className="flex h-full w-full flex-col bg-[#FAFBFD] overflow-hidden">
+      {/* TOP FILTER & SEARCH BAR */}
+      <div className="shrink-0 border-b border-[#E8EAED] bg-white px-4 py-3 sm:px-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {FILTER_TABS.map((tab) => {
+              const count =
+                tab.key === 'ALL'
+                  ? quotes.length
+                  : quotes.filter((q) => q.status === tab.key).length;
+              const active = activeTab === tab.key;
+              return (
                 <button
-                  key={pageNumber}
+                  key={tab.key}
                   type="button"
-                  onClick={() => setPage(pageNumber)}
+                  onClick={() => setActiveTab(tab.key)}
                   className={cn(
-                    'flex size-7 items-center justify-center rounded-md',
-                    currentPage === pageNumber &&
-                      'border border-[#FF8B5B] bg-[#FFF7F3] font-semibold text-[#FF5A1F]',
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                    active
+                      ? 'bg-[#FFF1EA] text-[#FF5A1F]'
+                      : 'text-[#68717D] hover:bg-[#F4F5F7] hover:text-[#1E2024]',
                   )}
                 >
-                  {pageNumber}
+                  <span>{tab.label}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[0.625rem]',
+                      active
+                        ? 'bg-white text-[#FF5A1F]'
+                        : 'bg-[#F0F2F5] text-[#68717D]',
+                    )}
+                  >
+                    {count}
+                  </span>
                 </button>
-              ),
-            )}
-            <button
-              type="button"
-              aria-label="Next page"
-              disabled={currentPage === totalPages}
-              onClick={() =>
-                setPage((current) => Math.min(totalPages, current + 1))
-              }
-              className="p-1 disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              <ChevronRight className="size-4" />
-            </button>
+              );
+            })}
           </div>
-        </footer>
-      </section>
 
-      <div
-        className={cn(
-          'h-full min-h-0 flex-1 w-full flex-col bg-[#FCFCFD] overflow-hidden',
-          detailOpen ? 'flex min-[1200px]:flex' : 'hidden',
-        )}
-      >
-        <QuoteDetails
-          key={selectedQuote.id}
-          quote={selectedQuote}
-          onBack={() => setDetailOpen(false)}
-          onCopy={copySelectedQuote}
-          onDuplicate={duplicateSelectedQuote}
-          onExport={exportSelectedQuote}
-          onMarkSent={markSelectedQuoteAsSent}
-          onUpdateName={updateSelectedQuoteName}
-          sections={selectedSections}
-          onUpdateSections={updateSelectedSections}
-        />
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 sm:w-56">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#818995]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search quotes..."
+                className="h-9 w-full rounded-lg border border-[#E8EAED] bg-[#FAFBFD] pl-8 pr-3 text-xs text-[#1E2024] outline-none focus:border-[#FF5A1F] focus:bg-white"
+              />
+            </div>
+            <Link
+              href="/dashboard/chat"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#FF5A1F] px-3 text-xs font-semibold text-white hover:bg-[#E54E17] transition-colors"
+            >
+              <Plus className="size-3.5" />
+              <span className="hidden sm:inline">New Quote</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* MAIN TWO-PANE BODY */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* LEFT LIST PANE */}
+        <aside
+          className={cn(
+            'w-full lg:w-[360px] xl:w-[390px] shrink-0 border-r border-[#E8EAED] bg-white overflow-y-auto',
+            mobileShowDetail ? 'hidden lg:block' : 'block',
+          )}
+        >
+          {loadingList ? (
+            <div className="flex items-center justify-center gap-2 py-16 text-xs text-[#68717D]">
+              <Loader2 className="size-4 animate-spin text-[#FF5A1F]" />
+              <span>Loading quotes...</span>
+            </div>
+          ) : filteredQuotes.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-[#FFF1EA] text-[#FF5A1F]">
+                <FileText className="size-5" />
+              </span>
+              <h3 className="mt-3 text-sm font-bold text-[#1E2024]">
+                No quotes yet
+              </h3>
+              <p className="mt-1 text-xs text-[#68717D]">
+                Generate a quote in Chat and it will appear here automatically.
+              </p>
+              <Link
+                href="/dashboard/chat"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#FF5A1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#E54E17]"
+              >
+                <Sparkles className="size-3.5" />
+                <span>Create Quote in Chat</span>
+              </Link>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F0F2F5]">
+              {filteredQuotes.map((q) => {
+                const title =
+                  q.currentVersion?.title ?? q.job?.title ?? 'Untitled Quote';
+                const parsed = q.currentVersion?.details
+                  ? parseQuoteSections(q.currentVersion.details)
+                  : null;
+                const isSelected = q.quoteId === selectedQuoteId;
+
+                return (
+                  <button
+                    key={q.quoteId}
+                    type="button"
+                    onClick={() => handleSelectQuote(q.quoteId)}
+                    className={cn(
+                      'w-full px-4 py-3.5 text-left transition-colors cursor-pointer',
+                      isSelected
+                        ? 'bg-[#FFF7F3] border-l-3 border-l-[#FF5A1F]'
+                        : 'hover:bg-[#FAFBFD]',
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-sm font-bold text-[#1E2024]">
+                        {title}
+                      </p>
+                      <StatusBadge status={q.status} />
+                    </div>
+
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#FF5A1F]">
+                        {parsed?.priceRange ?? 'TBD'}
+                      </span>
+                      <span className="text-[0.6875rem] text-[#818995]">
+                        {q.currentVersion?.version ?? 'v1'} ·{' '}
+                        {formatShortDate(q.updatedAt)}
+                      </span>
+                    </div>
+
+                    <p className="mt-1 truncate text-[0.6875rem] text-[#68717D]">
+                      Job #{q.jobId.slice(-6).toUpperCase()}
+                      {q._count?.versions
+                        ? ` · ${q._count.versions} revision${q._count.versions > 1 ? 's' : ''}`
+                        : ''}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+
+        {/* RIGHT DETAIL PANE */}
+        <section
+          className={cn(
+            'min-w-0 flex-1 overflow-y-auto p-4 sm:p-6',
+            mobileShowDetail ? 'block' : 'hidden lg:block',
+          )}
+        >
+          {loadingDetail ? (
+            <div className="flex items-center justify-center gap-2 py-20 text-xs text-[#68717D]">
+              <Loader2 className="size-4 animate-spin text-[#FF5A1F]" />
+              <span>Loading quote details...</span>
+            </div>
+          ) : !detail || !parsedCurrent ? (
+            <div className="flex h-full flex-col items-center justify-center text-center text-xs text-[#68717D]">
+              <FileText className="size-8 text-[#CBD2D9] mb-2" />
+              <p>Select a quote from the list to view details and versions.</p>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-3xl space-y-4 pb-8">
+              {/* Mobile Back Button */}
+              <button
+                type="button"
+                onClick={() => setMobileShowDetail(false)}
+                className="inline-flex lg:hidden items-center gap-1.5 text-xs font-semibold text-[#4E5661] hover:text-[#1E2024]"
+              >
+                <ArrowLeft className="size-3.5" />
+                <span>Back to Quotes</span>
+              </button>
+
+              {/* QUOTE HEADER CARD */}
+              <div className="rounded-2xl border border-[#E8EAED] bg-white p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={detail.status} />
+                      <span className="rounded-md bg-[#F4F5F7] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#4E5661]">
+                        {detail.currentVersion?.version ?? 'v1'}
+                      </span>
+                      <span className="text-[0.6875rem] text-[#818995]">
+                        Job #{detail.jobId.slice(-6).toUpperCase()}
+                      </span>
+                    </div>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        className={cn(FIELD_CLASS, 'mt-2 text-sm font-bold')}
+                      />
+                    ) : (
+                      <h2 className="mt-2 text-lg font-extrabold text-[#1E2024]">
+                        {detail.currentVersion?.title ?? detail.job?.title}
+                      </h2>
+                    )}
+                    <p className="mt-0.5 text-xs text-[#68717D]">
+                      Last updated {formatDateTime(detail.updatedAt)}
+                    </p>
+                  </div>
+
+                  {/* ACTION BUTTONS */}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {isEditing ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={handleSaveEdit}
+                          className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#FF5A1F] px-3 text-xs font-semibold text-white hover:bg-[#E54E17] disabled:opacity-50 cursor-pointer"
+                        >
+                          <Save className="size-3.5" />
+                          <span>Save Version</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsEditing(false)}
+                          className="inline-flex h-8.5 items-center gap-1 rounded-lg border border-[#DFE3E8] bg-white px-3 text-xs font-semibold text-[#4E5661] hover:bg-neutral-50 cursor-pointer"
+                        >
+                          <X className="size-3.5" />
+                          <span>Cancel</span>
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleCopyQuote}
+                          className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-[#DFE3E8] bg-white px-3 text-xs font-semibold text-[#4E5661] hover:bg-neutral-50 cursor-pointer"
+                        >
+                          <Copy className="size-3.5" />
+                          <span>Copy</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleStartEdit}
+                          className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-[#DFE3E8] bg-white px-3 text-xs font-semibold text-[#4E5661] hover:bg-neutral-50 cursor-pointer"
+                        >
+                          <Pencil className="size-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        {detail.status !== 'SENT' && (
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={handleMarkSent}
+                            className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#FF5A1F] px-3 text-xs font-semibold text-white hover:bg-[#E54E17] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Send className="size-3.5" />
+                            <span>Mark Sent</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={handleDeleteQuote}
+                          aria-label="Delete quote"
+                          className="inline-flex h-8.5 items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-red-600 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {isEditing && (
+                  <div className="mt-3">
+                    <input
+                      type="text"
+                      value={changeNote}
+                      onChange={(e) => setChangeNote(e.target.value)}
+                      placeholder="Optional change note (e.g. Adjusted labour hours)..."
+                      className={FIELD_CLASS}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* ESTIMATED PRICE + LABOUR */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-[#E8EAED] bg-white p-4">
+                  <span className="text-[0.6875rem] font-semibold text-[#68717D]">
+                    Estimated Quote Range (AUD)
+                  </span>
+                  {isEditing && editSections ? (
+                    <input
+                      type="text"
+                      value={editSections.priceRange}
+                      onChange={(e) =>
+                        setEditSections({
+                          ...editSections,
+                          priceRange: e.target.value,
+                        })
+                      }
+                      className={cn(FIELD_CLASS, 'mt-1.5 font-bold')}
+                    />
+                  ) : (
+                    <p className="mt-1 text-xl font-extrabold text-[#FF5A1F]">
+                      {parsedCurrent.priceRange}
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-[#E8EAED] bg-white p-4">
+                  <span className="text-[0.6875rem] font-semibold text-[#68717D]">
+                    Labour Estimate
+                  </span>
+                  {isEditing && editSections ? (
+                    <input
+                      type="text"
+                      value={editSections.labourEstimate}
+                      onChange={(e) =>
+                        setEditSections({
+                          ...editSections,
+                          labourEstimate: e.target.value,
+                        })
+                      }
+                      className={cn(FIELD_CLASS, 'mt-1.5')}
+                    />
+                  ) : (
+                    <p className="mt-1 text-sm font-bold text-[#1E2024] whitespace-pre-wrap">
+                      {parsedCurrent.labourEstimate}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* SCOPE OF WORK */}
+              <div className="rounded-2xl border border-[#E8EAED] bg-white p-4 sm:p-5">
+                <h3 className="text-xs font-bold text-[#1E2024] mb-2">
+                  Scope of Work
+                </h3>
+                {isEditing && editSections ? (
+                  <textarea
+                    rows={5}
+                    value={editSections.jobScope}
+                    onChange={(e) =>
+                      setEditSections({
+                        ...editSections,
+                        jobScope: e.target.value,
+                      })
+                    }
+                    className={FIELD_CLASS}
+                  />
+                ) : (
+                  <p className="text-xs leading-relaxed text-[#3E454F] whitespace-pre-wrap">
+                    {parsedCurrent.jobScope}
+                  </p>
+                )}
+              </div>
+
+              {/* SUGGESTED MATERIALS */}
+              <div className="rounded-2xl border border-[#E8EAED] bg-white p-4 sm:p-5">
+                <h3 className="text-xs font-bold text-[#1E2024] mb-2">
+                  Suggested Materials
+                </h3>
+                {isEditing && editSections ? (
+                  <textarea
+                    rows={4}
+                    value={editSections.materials.join('\n')}
+                    onChange={(e) =>
+                      setEditSections({
+                        ...editSections,
+                        materials: e.target.value
+                          .split('\n')
+                          .map((line) => line.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    placeholder="One material per line"
+                    className={FIELD_CLASS}
+                  />
+                ) : parsedCurrent.materials.length > 0 ? (
+                  <ul className="space-y-1.5 text-xs text-[#3E454F] list-disc pl-4">
+                    {parsedCurrent.materials.map((mat, idx) => (
+                      <li key={idx}>{mat}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-[#818995]">
+                    No materials listed in this version.
+                  </p>
+                )}
+              </div>
+
+              {/* CUSTOMER MESSAGE */}
+              <div className="rounded-2xl border border-[#E8EAED] bg-white p-4 sm:p-5">
+                <h3 className="text-xs font-bold text-[#1E2024] mb-2">
+                  Customer Message
+                </h3>
+                {isEditing && editSections ? (
+                  <textarea
+                    rows={5}
+                    value={editSections.customerMessage}
+                    onChange={(e) =>
+                      setEditSections({
+                        ...editSections,
+                        customerMessage: e.target.value,
+                      })
+                    }
+                    className={FIELD_CLASS}
+                  />
+                ) : (
+                  <p className="text-xs leading-relaxed text-[#3E454F] whitespace-pre-wrap">
+                    {parsedCurrent.customerMessage || 'No customer message.'}
+                  </p>
+                )}
+              </div>
+
+              {/* QUOTE HEALTH */}
+              <HealthChecklist health={detail.currentVersion?.health} />
+
+              {/* VERSION HISTORY & ACTIVITY TRACE */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Versions */}
+                <div className="rounded-2xl border border-[#E8EAED] bg-white p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <History className="size-3.5 text-[#FF5A1F]" />
+                    <h3 className="text-xs font-bold text-[#1E2024]">
+                      Version History ({detail.versions.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2">
+                    {detail.versions.map((ver) => {
+                      const isCurrent =
+                        ver.versionId === detail.currentVersionId;
+                      return (
+                        <div
+                          key={ver.versionId}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[#F0F2F5] bg-[#FAFBFD] px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-[#1E2024]">
+                                {ver.version}
+                              </span>
+                              {isCurrent && (
+                                <span className="rounded-full bg-[#E7F8EB] px-1.5 py-0.5 text-[0.625rem] font-semibold text-[#27A34D]">
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[0.625rem] text-[#818995]">
+                              {formatDateTime(ver.createdAt)}
+                            </p>
+                          </div>
+                          {!isCurrent && (
+                            <button
+                              type="button"
+                              disabled={restoringId === ver.versionId}
+                              onClick={() =>
+                                handleRestoreVersion(ver.versionId)
+                              }
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#DFE3E8] bg-white px-2.5 py-1 text-[0.6875rem] font-semibold text-[#4E5661] hover:bg-neutral-50 cursor-pointer disabled:opacity-50"
+                            >
+                              <RotateCcw className="size-3" />
+                              <span>Restore</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Activity Trace */}
+                <div className="rounded-2xl border border-[#E8EAED] bg-white p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Clock className="size-3.5 text-[#3B82F6]" />
+                    <h3 className="text-xs font-bold text-[#1E2024]">
+                      Activity History ({detail.activities.length})
+                    </h3>
+                  </div>
+                  <div className="space-y-2.5">
+                    {detail.activities.map((act) => (
+                      <div
+                        key={act.activityId}
+                        className="flex items-start justify-between gap-2 text-xs border-b border-[#F4F5F7] pb-2 last:border-b-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-[#1E2024]">
+                              {act.title}
+                            </span>
+                            <span
+                              className={cn(
+                                'rounded-full px-1.5 py-0.5 text-[0.5625rem] font-bold',
+                                act.initiator === 'AI'
+                                  ? 'bg-[#F3EEFE] text-[#7C3AED]'
+                                  : 'bg-[#EEF4FF] text-[#3B82F6]',
+                              )}
+                            >
+                              {act.initiator}
+                            </span>
+                          </div>
+                          {act.description && (
+                            <p className="mt-0.5 text-[0.6875rem] text-[#68717D]">
+                              {act.description}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 text-[0.625rem] text-[#9AA1A9]">
+                          {formatDateTime(act.occurredAt)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
