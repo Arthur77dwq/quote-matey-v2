@@ -3,8 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { SYSTEM_PROMPTS } from '@/constant/ai';
 import { withAuth } from '@/lib/auth/withAuth';
 import { serverLogger } from '@/lib/logger';
+import { isGeneratedQuote } from '@/lib/quote/parser';
 import { canUserUseFeature } from '@/services/access';
 import { QuoteAI } from '@/services/ai';
+import { SavedQuoteMetadata, saveGeneratedQuote } from '@/services/quote';
 import { updateUsage } from '@/services/usage';
 import { Message } from '@/types/chat';
 
@@ -86,27 +88,43 @@ type StreamChunk = {
   text?: string;
 };
 
+type QuotePersistContext = {
+  uid: string;
+  userPrompt: string | null;
+  jobId?: string | null;
+  quoteId?: string | null;
+};
+
+type QuoteSavedEvent = {
+  type: 'quote_saved';
+  quote: SavedQuoteMetadata;
+};
+
 function createReadableStream(
   stream: AsyncGenerator<StreamChunk>,
   updateData: string[],
+  quoteContext?: QuotePersistContext,
 ) {
   const encoder = new TextEncoder();
 
-  const encode = (chunk: Message) =>
+  const encode = (chunk: Message | QuoteSavedEvent) =>
     encoder.encode(JSON.stringify(chunk) + '\n');
 
   return new ReadableStream({
     async start(controller) {
       let complete = false;
       let chunkCount = 0;
+      let fullText = '';
       try {
         for await (const chunk of stream) {
+          const text = chunk.text || '';
+          fullText += text;
           const data: Message = {
             id: crypto.randomUUID(),
             role: 'assistant',
             parts: [
               {
-                text: chunk.text || '',
+                text,
               },
             ],
           };
@@ -129,6 +147,23 @@ function createReadableStream(
           controller.enqueue(encode(data));
         }
         complete = true;
+
+        if (quoteContext && chunkCount > 0 && isGeneratedQuote(fullText)) {
+          try {
+            const saved = await saveGeneratedQuote({
+              uid: quoteContext.uid,
+              markdown: fullText,
+              userPrompt: quoteContext.userPrompt,
+              jobId: quoteContext.jobId,
+              quoteId: quoteContext.quoteId,
+            });
+            controller.enqueue(encode({ type: 'quote_saved', quote: saved }));
+          } catch (persistError) {
+            serverLogger.error(
+              `Failed to persist generated quote: ${persistError instanceof Error ? persistError.message : String(persistError)}`,
+            );
+          }
+        }
       } catch (error) {
         controller.error(error);
       } finally {
@@ -145,7 +180,7 @@ function createReadableStream(
 export async function POST(request: NextRequest) {
   return withAuth(async (uid) => {
     try {
-      const { messages } = await request.json();
+      const { messages, jobId, quoteId } = await request.json();
       const { index, msg, msgIndexInPart, data, hasImage } =
         extractCurrectMessage(messages);
 
@@ -192,13 +227,21 @@ export async function POST(request: NextRequest) {
           ...(msg ? ['text'] : []),
         ];
 
-        return new Response(createReadableStream(stream, updateUsageData), {
-          headers: {
-            'Content-Type': 'application/x-ndjson',
-            'Cache-Control': 'no-cache',
-            Connection: 'keep-alive',
+        return new Response(
+          createReadableStream(stream, updateUsageData, {
+            uid,
+            userPrompt: msg,
+            jobId: typeof jobId === 'string' ? jobId : null,
+            quoteId: typeof quoteId === 'string' ? quoteId : null,
+          }),
+          {
+            headers: {
+              'Content-Type': 'application/x-ndjson',
+              'Cache-Control': 'no-cache',
+              Connection: 'keep-alive',
+            },
           },
-        });
+        );
       } else {
         serverLogger.warn('Usage Limit exceed');
         return NextResponse.json(
