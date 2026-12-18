@@ -158,8 +158,10 @@ function createReadableStream(
               quoteId: quoteContext.quoteId,
             });
             controller.enqueue(encode({ type: 'quote_saved', quote: saved }));
-          } catch {
-            // Do not break the streamed chat response if persistence fails
+          } catch (persistError) {
+            serverLogger.error(
+              `Failed to persist generated quote: ${persistError instanceof Error ? persistError.message : String(persistError)}`,
+            );
           }
         }
       } catch (error) {

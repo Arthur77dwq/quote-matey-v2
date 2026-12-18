@@ -123,7 +123,7 @@ function OutlineButton({
       {...props}
       variant="outline"
       className={cn(
-        'flex items-center justify-center bg-white border border-[#E5E7EB] text-neutral-900 hover:text-neutral-900 hover:bg-neutral-50 w-20 sm:w-23 h-9 rounded-2xl font-semibold text-xs sm:text-sm cursor-pointer transition-colors',
+        'flex items-center justify-center bg-white border border-[#E5E7EB] text-neutral-900 hover:text-neutral-900 hover:bg-neutral-50 w-23 h-9 rounded-2xl font-semibold text-xs sm:text-sm cursor-pointer transition-colors',
         className,
       )}
     >

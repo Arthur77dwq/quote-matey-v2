@@ -175,6 +175,7 @@ function ChatContent() {
             if (data?.type === 'quote_saved' && data.quote) {
               setActiveJobId(data.quote.jobId);
               setActiveQuoteId(data.quote.quoteId);
+              window.dispatchEvent(new Event('quotes-updated'));
               toast.success(
                 data.quote.versionNumber === 1
                   ? `Quote saved (${data.quote.version})`

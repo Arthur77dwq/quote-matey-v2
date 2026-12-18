@@ -4,7 +4,7 @@ import { TooltipContent } from '@radix-ui/react-tooltip';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/button';
 import { DashboardGlobalSearch } from '@/components/chat-navbar';
@@ -24,12 +24,43 @@ import { Drawer, DrawerContent, DrawerTrigger } from '@/components/ui/drawer';
 import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { gsap } from '@/lib/animations/plugins';
+import { Api } from '@/lib/api';
 import { cn, shortNumber } from '@/lib/utils';
 import { SideBarType, StatSummary } from '@/types/dashboard';
 import { Highlight, NavBar } from '@/types/global';
 
 function VerticalNavBar({ links, className }: NavBar & { className?: string }) {
   const pathname = usePathname();
+  const [quotesCount, setQuotesCount] = useState<number>(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadQuotesCount = async () => {
+      try {
+        const res = await Api('/api/quotes');
+        const data = (await res.json()) as { quotes?: unknown[] };
+        if (!cancelled && Array.isArray(data.quotes)) {
+          setQuotesCount(data.quotes.length);
+        }
+      } catch {
+        // Keep current count if unauthenticated or offline
+      }
+    };
+
+    loadQuotesCount();
+
+    const handleQuotesUpdated = () => {
+      loadQuotesCount();
+    };
+    window.addEventListener('quotes-updated', handleQuotesUpdated);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('quotes-updated', handleQuotesUpdated);
+    };
+  }, [pathname]);
+
   const Highlight = ({ type, defaultValue, style }: Highlight) => {
     switch (type) {
       case 'dot':
@@ -51,6 +82,10 @@ function VerticalNavBar({ links, className }: NavBar & { className?: string }) {
     >
       {links?.map((link, index) => {
         const isActive = pathname === link.href;
+        const highlightProps =
+          link.href === '/dashboard/quotes' && link.highlight
+            ? { ...link.highlight, defaultValue: String(quotesCount) }
+            : link.highlight;
         return (
           <Link
             key={`${index}-${link.href}`}
@@ -74,7 +109,7 @@ function VerticalNavBar({ links, className }: NavBar & { className?: string }) {
               )}
               <span>{link.text}</span>
             </span>
-            {link.highlight?.active && <Highlight {...link.highlight} />}
+            {highlightProps?.active && <Highlight {...highlightProps} />}
           </Link>
         );
       })}
@@ -180,7 +215,7 @@ function StatsCard({ style, title, primaryCTA, consumption }: StatSummary) {
           <div className="w-full">
             <Button
               variant="outline"
-              className="flex flex-col gap-1 p-2 text-white bg-orange-600 w-full h-fit rounded-md"
+              className="flex flex-col gap-1 p-2.5 text-white hover:text-white bg-orange-600 hover:bg-orange-700 border-0 w-full h-fit rounded-md"
             >
               {primaryCTA.title.active && (
                 <DynamicNode className="w-full text-xs" {...primaryCTA.title} />
@@ -342,7 +377,7 @@ export default function SideBar({
               <div className="w-full">
                 <Button
                   variant="outline"
-                  className="text-white bg-orange-600 w-full rounded-md"
+                  className="text-white hover:text-white bg-orange-600 hover:bg-orange-700 border-0 w-full h-10 rounded-md"
                 >
                   {primaryCta.title.active && (
                     <DynamicNode {...primaryCta.title} />

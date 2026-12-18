@@ -66,7 +66,7 @@ export const DASHBOARD_DATA: DashboardData = {
           highlight: {
             active: true,
             type: 'badge',
-            defaultValue: '12',
+            defaultValue: '0',
             style: {
               color: 'oklch(70.5% 0.213 47.604)',
               backgroundColor: '#FFEEE8',
